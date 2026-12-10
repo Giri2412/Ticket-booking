@@ -31,7 +31,7 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         env:
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://eventora-backend-352f.onrender.com' }}
         run: npm run build
 
       - uses: actions/configure-pages@v5
