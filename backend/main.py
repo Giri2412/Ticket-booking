@@ -1,0 +1,125 @@
+import os, sqlite3, hashlib, secrets, hmac, base64, json, time
+from datetime import datetime, timezone
+from contextlib import contextmanager, asynccontextmanager
+from fastapi import FastAPI, HTTPException, Depends
+from fastapi.security import HTTPBearer
+from pydantic import BaseModel, StrictInt, Field
+from decimal import Decimal
+
+DB=os.getenv('EVENTORA_DB','eventora.db')
+SECRET=os.getenv('JWT_SECRET') or secrets.token_hex(32)
+@contextmanager
+def connect():
+    db=sqlite3.connect(DB, timeout=15); db.row_factory=sqlite3.Row; db.execute('PRAGMA foreign_keys=ON')
+    try:
+        yield db; db.commit()
+    except Exception:
+        db.rollback(); raise
+    finally: db.close()
+def init():
+    with connect() as db: db.executescript('''CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,password TEXT,role TEXT DEFAULT 'user'); CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,code TEXT UNIQUE,name TEXT,venue TEXT,category TEXT,date TEXT,price INTEGER,seats INTEGER CHECK(seats>=0)); CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY,user_id INTEGER REFERENCES users(id),event_id INTEGER REFERENCES events(id),tickets INTEGER,total_price INTEGER,booked_at TEXT,status TEXT);''')
+@asynccontextmanager
+async def lifespan(app):
+    init(); yield
+app=FastAPI(title='Eventora',lifespan=lifespan)
+def fail(status,message): raise HTTPException(status,message)
+def now(): return datetime.now(timezone.utc).isoformat()
+def encode(x): return base64.urlsafe_b64encode(x).rstrip(b'=').decode()
+def decode(x): return base64.urlsafe_b64decode(x+'='*(-len(x)%4))
+def token(uid):
+    data=encode(b'{"alg":"HS256","typ":"JWT"}')+'.'+encode(json.dumps({'sub':str(uid),'exp':int(time.time())+3600}).encode()); return data+'.'+encode(hmac.digest(SECRET.encode(),data.encode(),'sha256'))
+def current(credentials=Depends(HTTPBearer(auto_error=False))):
+    try:
+        a,b,c=credentials.credentials.split('.'); payload=json.loads(decode(b))
+        if not hmac.compare_digest(c,encode(hmac.digest(SECRET.encode(),(a+'.'+b).encode(),'sha256'))) or payload['exp']<=time.time(): raise ValueError('Invalid token')
+        with connect() as db: user=db.execute('select id,email,role from users where id=?',(int(payload['sub']),)).fetchone()
+        if user: return dict(user)
+    except Exception: pass
+    fail(401,'Invalid or expired token')
+def admin(user=Depends(current)):
+    if user['role']!='admin': fail(403,'Administrator required')
+    return user
+class Auth(BaseModel):
+    email:str=Field(pattern=r'^[^\s@]+@[^\s@]+\.[^\s@]+$'); password:str=Field(min_length=8,max_length=128)
+def password_hash(password,salt): return hashlib.scrypt(password.encode(),salt=bytes.fromhex(salt),n=16384,r=8,p=1).hex()
+@app.post('/api/auth/register',status_code=201)
+def register(body:Auth):
+    salt=secrets.token_hex(16)
+    try:
+        with connect() as db: db.execute('insert into users(email,password) values(?,?)',(body.email.lower(),salt+':'+password_hash(body.password,salt)))
+    except sqlite3.IntegrityError: fail(409,'Email already registered')
+    return {'message':'Registered'}
+@app.post('/api/auth/login')
+def login(body:Auth):
+    with connect() as db: u=db.execute('select * from users where email=?',(body.email.lower(),)).fetchone()
+    if not u: fail(401,'Invalid credentials')
+    salt,digest=u['password'].split(':')
+    if not hmac.compare_digest(digest,password_hash(body.password,salt)): fail(401,'Invalid credentials')
+    return {'token':token(u['id']),'role':u['role']}
+class Event(BaseModel):
+    code:str=Field(min_length=1,max_length=80); name:str=Field(min_length=1); venue:str=Field(min_length=1); category:str=Field(min_length=1); date:datetime; price:Decimal=Field(ge=0,decimal_places=2,max_digits=10); seats:StrictInt=Field(ge=0)
+    def values(self):
+        if self.date.tzinfo is None: fail(422,'Date must include timezone')
+        return (self.code,self.name,self.venue,self.category,self.date.astimezone(timezone.utc).isoformat(),int(self.price*100),self.seats)
+class Tickets(BaseModel): tickets:StrictInt=Field(ge=1)
+class Seats(BaseModel): seats:StrictInt=Field(ge=1)
+def event(db,id):
+    row=db.execute('select * from events where id=?',(id,)).fetchone()
+    if not row: fail(404,'Event not found')
+    return row
+def display(row):
+    d=dict(row)
+    for k in ('price','total_price'):
+        if k in d: d[k]/=100
+    return d
+@app.post('/api/events',status_code=201)
+def create(body:Event,user=Depends(admin)):
+    try:
+        with connect() as db:
+            id=db.execute('insert into events(code,name,venue,category,date,price,seats) values(?,?,?,?,?,?,?)',body.values()).lastrowid; return display(event(db,id))
+    except sqlite3.IntegrityError: fail(409,'Event code already exists')
+@app.get('/api/events')
+@app.get('/api/events/search')
+def search(name:str='',venue:str='',category:str='',date_from:datetime|None=None,date_to:datetime|None=None,min_price:Decimal|None=None,max_price:Decimal|None=None,user=Depends(current)):
+    sql='select * from events where date>?'; args=[now()]
+    for key,value in [('name',name),('venue',venue),('category',category)]:
+        if value: sql+=f' and {key} like ?'; args.append('%'+value+'%')
+    for key,op,value in [('date','>=',date_from),('date','<=',date_to),('price','>=',min_price),('price','<=',max_price)]:
+        if value is not None:
+            sql+=f' and {key}{op}?'; args.append(value.astimezone(timezone.utc).isoformat() if key=='date' else int(value*100))
+    with connect() as db: return [display(r) for r in db.execute(sql+' order by date',args)]
+@app.put('/api/events/{id}')
+def update(id:int,body:Event,user=Depends(admin)):
+    try:
+        with connect() as db:
+            db.execute('BEGIN IMMEDIATE'); event(db,id); db.execute('update events set code=?,name=?,venue=?,category=?,date=?,price=?,seats=? where id=?',(*body.values(),id)); return display(event(db,id))
+    except sqlite3.IntegrityError: fail(409,'Event code already exists')
+@app.delete('/api/events/{id}')
+def delete(id:int,user=Depends(admin)):
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE'); event(db,id)
+        if db.execute('select 1 from bookings where event_id=?',(id,)).fetchone(): fail(409,'Cannot delete event with booking history')
+        db.execute('delete from events where id=?',(id,)); return {'message':'Deleted'}
+@app.post('/api/events/{id}/add-seats')
+def add(id:int,body:Seats,user=Depends(admin)):
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE'); event(db,id); db.execute('update events set seats=seats+? where id=?',(body.seats,id)); return display(event(db,id))
+@app.post('/api/events/{id}/book',status_code=201)
+def book(id:int,body:Tickets,user=Depends(current)):
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE'); e=event(db,id)
+        if e['date']<=now(): fail(409,'Event already started')
+        if e['seats']<body.tickets: fail(409,'Insufficient seats')
+        db.execute('update events set seats=seats-? where id=?',(body.tickets,id)); bid=db.execute("insert into bookings(user_id,event_id,tickets,total_price,booked_at,status) values(?,?,?,?,?,'confirmed')",(user['id'],id,body.tickets,e['price']*body.tickets,now())).lastrowid
+        return display(db.execute('select * from bookings where id=?',(bid,)).fetchone())
+@app.get('/api/bookings/me')
+def mine(user=Depends(current)):
+    with connect() as db: return [display(r) for r in db.execute('select b.*,e.name,e.date from bookings b join events e on e.id=b.event_id where user_id=? order by booked_at desc',(user['id'],))]
+@app.post('/api/bookings/{id}/cancel')
+def cancel(id:int,user=Depends(current)):
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE'); b=db.execute('select * from bookings where id=?',(id,)).fetchone()
+        if not b: fail(404,'Booking not found')
+        if b['user_id']!=user['id']: fail(403,'Not your booking')
+        if b['status']!='confirmed' or event(db,b['event_id'])['date']<=now(): fail(409,'Booking cannot be cancelled')
+        db.execute("update bookings set status='cancelled' where id=?",(id,)); db.execute('update events set seats=seats+? where id=?',(b['tickets'],b['event_id'])); return {'status':'cancelled'}
