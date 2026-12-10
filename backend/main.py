@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from contextlib import contextmanager, asynccontextmanager
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.security import HTTPBearer
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, StrictInt, Field
 from decimal import Decimal
 
@@ -22,6 +23,9 @@ def init():
 async def lifespan(app):
     init(); yield
 app=FastAPI(title='Eventora',lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in os.getenv('CORS_ORIGINS','https://giri2412.github.io,http://localhost:5173,http://127.0.0.1:5173').split(',') if x.strip()], allow_methods=['GET','POST','PUT','DELETE','OPTIONS'], allow_headers=['Authorization','Content-Type'])
+@app.get('/health')
+def health(): return {'status':'ok'}
 def fail(status,message): raise HTTPException(status,message)
 def now(): return datetime.now(timezone.utc).isoformat()
 def encode(x): return base64.urlsafe_b64encode(x).rstrip(b'=').decode()
