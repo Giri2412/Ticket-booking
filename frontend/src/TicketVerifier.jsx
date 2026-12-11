@@ -1,0 +1,9 @@
+import React,{useState,useEffect,useRef} from 'react';
+import {BrowserQRCodeReader} from '@zxing/browser';
+export default function TicketVerifier({api}){
+ const [code,C]=useState(''),[result,R]=useState(''),[busy,B]=useState(false),[scan,S]=useState(false);
+ const video=useRef(null);
+ useEffect(()=>{if(!scan)return;let active=true,controls;const reader=new BrowserQRCodeReader();reader.decodeFromVideoDevice(undefined,video.current,(value)=>{if(active&&value){C(value.getText());S(false)}}).then(c=>{controls=c;if(!active)c.stop()}).catch(()=>{if(active){R('Camera unavailable. Paste the ticket code instead.');S(false)}});return()=>{active=false;controls?.stop();video.current?.srcObject?.getTracks().forEach(t=>t.stop())}},[scan]);
+ async function check(redeem){if(busy||!code.trim())return;if(redeem&&!window.confirm('Admit all guests on this reservation? This action cannot be repeated.'))return;B(true);R('');try{const d=await api('/admin/tickets/'+(redeem?'redeem':'verify'),'POST',{code:code.trim()});R((redeem?'Redeemed: ':d.redeemed?'Already redeemed: ':'Valid reservation: ')+d.event+' · '+d.tickets+' tickets')}catch(e){R(e.message)}finally{B(false)}}
+ return <form className="panel" onSubmit={e=>{e.preventDefault();check(false)}}><h2>Ticket check-in</h2><label>Signed ticket code<input required value={code} onChange={e=>C(e.target.value)}/></label><button type="button" disabled={busy} onClick={()=>S(!scan)}>{scan?'Stop camera':'Scan QR code'}</button><video ref={video} hidden={!scan} muted playsInline style={{width:'100%',maxWidth:400}}/><div className="booking-actions"><button className="primary" disabled={busy||!code.trim()}>Verify</button><button type="button" disabled={busy||!code.trim()} onClick={()=>check(true)}>Redeem reservation</button></div><p role="status">{result}</p><p className="muted-note">Redemption admits the entire reservation once. Verification alone does not redeem it.</p></form>
+}
