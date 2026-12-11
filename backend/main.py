@@ -77,6 +77,7 @@ def seat_state(db,id):
     assigned={r[0] for r in db.execute('select seat_number from assigned_seats where event_id=?',(id,))}
     capacity=e['seats']+reserved
     if assigned: capacity=max(capacity,max(assigned))
+    if capacity>500: fail(409,'Seat map unavailable for large events')
     legacy=max(0,reserved-len(assigned))
     blocked=set()
     for n in range(1,capacity+1):
@@ -118,7 +119,10 @@ def search(name:str='',venue:str='',category:str='',date_from:datetime|None=None
 def update(id:int,body:Event,user=Depends(admin)):
     try:
         with connect() as db:
-            db.execute('BEGIN IMMEDIATE'); event(db,id); db.execute('update events set code=?,name=?,venue=?,category=?,date=?,price=?,seats=? where id=?',(*body.values(),id)); return display(event(db,id))
+            db.execute('BEGIN IMMEDIATE'); event(db,id); seat_schema(db)
+            if db.execute('select 1 from assigned_seats where event_id=?',(id,)).fetchone():
+                if body.seats!=event(db,id)['seats']: fail(409,'Use add seats to change capacity after seat assignment')
+            db.execute('update events set code=?,name=?,venue=?,category=?,date=?,price=?,seats=? where id=?',(*body.values(),id)); return display(event(db,id))
     except sqlite3.IntegrityError: fail(409,'Event code already exists')
 @app.delete('/api/events/{id}')
 def delete(id:int,user=Depends(admin)):
@@ -173,3 +177,28 @@ def analytics(user=Depends(admin)):
             from events e left join bookings b on e.id=b.event_id group by e.id order by reserved desc,e.id""")]
         for row in rows: row['reserved_value']/=100
         return {'totals':totals,'events':rows}
+
+@app.get('/api/bookings/{id}/ticket')
+def digital_ticket(id:int,user=Depends(current)):
+    with connect() as db:
+        b=db.execute('select * from bookings where id=?',(id,)).fetchone()
+        if not b: fail(404,'Booking not found')
+        if b['user_id']!=user['id']: fail(403,'Not your booking')
+        if b['status']!='confirmed': fail(409,'Booking is not confirmed')
+        payload='eventora-ticket-v1:'+str(id)+':'+str(b['event_id'])
+        signature=encode(hmac.digest(SECRET.encode(),payload.encode(),'sha256'))
+        return {'code':payload+':'+signature}
+class TicketCheck(BaseModel):
+    code:str=Field(max_length=256)
+@app.post('/api/admin/tickets/verify')
+def verify_ticket(body:TicketCheck,user=Depends(admin)):
+    try:
+        prefix,bid,eid,sig=body.code.split(':')
+        payload=prefix+':'+bid+':'+eid
+        if prefix!='eventora-ticket-v1' or not hmac.compare_digest(sig,encode(hmac.digest(SECRET.encode(),payload.encode(),'sha256'))): raise ValueError()
+        bid,eid=int(bid),int(eid)
+    except (ValueError,TypeError): fail(400,'Invalid ticket code')
+    with connect() as db:
+        b=db.execute('select b.*,e.name from bookings b join events e on e.id=b.event_id where b.id=? and b.event_id=?',(bid,eid)).fetchone()
+        if not b or b['status']!='confirmed': fail(409,'Ticket is no longer valid')
+        return {'valid':True,'booking_id':bid,'event':b['name'],'tickets':b['tickets'],'status':b['status']}
