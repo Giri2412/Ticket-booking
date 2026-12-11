@@ -306,3 +306,7 @@ def send_email(id:int,user=Depends(admin)):
         fail(502,'Email delivery failed; administrator review required')
     with connect() as db: db.execute("update email_outbox set status='sent' where id=?",(id,))
     return {'status':'sent'}
+
+@app.get('/api/payment/status')
+def payment_status(user=Depends(current)):
+    return {'enabled':False,'mode':'reservation_only','message':'Online payments are not configured. No payment has been collected.'}
