@@ -22,9 +22,13 @@ def connect():
     finally: db.close()
 def init():
     with connect() as db: db.executescript('''CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,password TEXT,role TEXT DEFAULT 'user'); CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,code TEXT UNIQUE,name TEXT,venue TEXT,category TEXT,date TEXT,price INTEGER,seats INTEGER CHECK(seats>=0)); CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY,user_id INTEGER REFERENCES users(id),event_id INTEGER REFERENCES events(id),tickets INTEGER,total_price INTEGER,booked_at TEXT,status TEXT);''')
+    with connect() as db:
+        if 'description' not in {r[1] for r in db.execute('pragma table_info(events)')}: db.execute("alter table events add column description TEXT NOT NULL DEFAULT ''")
 @asynccontextmanager
 async def lifespan(app):
-    init(); yield
+    init()
+    if os.getenv('EVENTORA_DEMO_EVENTS')=='1': seed_demo_events()
+    yield
 app=FastAPI(title='Eventora',lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in os.getenv('CORS_ORIGINS','https://giri2412.github.io,http://localhost:5173,http://127.0.0.1:5173').split(',') if x.strip()], allow_methods=['GET','POST','PUT','DELETE','OPTIONS'], allow_headers=['Authorization','Content-Type'])
 @app.get('/health')
@@ -64,10 +68,11 @@ def login(body:Auth):
     if not hmac.compare_digest(digest,password_hash(body.password,salt)): fail(401,'Invalid credentials')
     return {'token':token(u['id']),'role':u['role']}
 class Event(BaseModel):
+    description:str=Field(default='',max_length=2000)
     code:str=Field(min_length=1,max_length=80); name:str=Field(min_length=1); venue:str=Field(min_length=1); category:str=Field(min_length=1); date:datetime; price:Decimal=Field(ge=0,decimal_places=2,max_digits=10); seats:StrictInt=Field(ge=0)
     def values(self):
         if self.date.tzinfo is None: fail(422,'Date must include timezone')
-        return (self.code,self.name,self.venue,self.category,self.date.astimezone(timezone.utc).isoformat(),int(self.price*100),self.seats)
+        return (self.code,self.name,self.venue,self.category,self.date.astimezone(timezone.utc).isoformat(),int(self.price*100),self.seats,self.description)
 class Tickets(BaseModel):
     tickets:StrictInt=Field(ge=1)
     seat_numbers:list[StrictInt]|None=None
@@ -106,7 +111,7 @@ def display(row):
 def create(body:Event,user=Depends(admin)):
     try:
         with connect() as db:
-            id=db.execute('insert into events(code,name,venue,category,date,price,seats) values(?,?,?,?,?,?,?)',body.values()).lastrowid; return display(event(db,id))
+            id=db.execute('insert into events(code,name,venue,category,date,price,seats,description) values(?,?,?,?,?,?,?,?)',body.values()).lastrowid; return display(event(db,id))
     except sqlite3.IntegrityError: fail(409,'Event code already exists')
 @app.get('/api/events')
 @app.get('/api/events/search')
@@ -125,7 +130,7 @@ def update(id:int,body:Event,user=Depends(admin)):
             db.execute('BEGIN IMMEDIATE'); event(db,id); seat_schema(db)
             if db.execute('select 1 from assigned_seats where event_id=?',(id,)).fetchone():
                 if body.seats!=event(db,id)['seats']: fail(409,'Use add seats to change capacity after seat assignment')
-            db.execute('update events set code=?,name=?,venue=?,category=?,date=?,price=?,seats=? where id=?',(*body.values(),id)); return display(event(db,id))
+            db.execute('update events set code=?,name=?,venue=?,category=?,date=?,price=?,seats=?,description=? where id=?',(*body.values(),id)); return display(event(db,id))
     except sqlite3.IntegrityError: fail(409,'Event code already exists')
 @app.delete('/api/events/{id}')
 def delete(id:int,user=Depends(admin)):
@@ -371,3 +376,28 @@ def verify_payment(body:PaymentProof,user=Depends(current)):
         db.execute("update bookings set status='confirmed' where id=? and status='payment_pending'",(order['booking_id'],))
         queue_email(db,user['id'],order['booking_id'],'confirmed')
         return {'status':'paid','booking_id':order['booking_id']}
+
+def seed_demo_events():
+    from datetime import timedelta
+    catalog=[
+      ('MUSIC','Neon Nights Music Festival','Coimbatore','Music',7,799,240,'An evening of electronic music, indie performances and immersive lighting.'),
+      ('TECH','FutureTech AI Summit','Bengaluru','Technology',14,499,180,'Explore AI applications, developer talks and hands-on technology demonstrations.'),
+      ('COMEDY','The Weekend Laugh Club','Chennai','Comedy',10,399,100,'A lively evening of stand-up comedy and original performances.'),
+      ('SPORT','City Champions Futsal Cup','Coimbatore','Sports',21,299,200,'Watch local teams compete in a fast-paced indoor football tournament.'),
+      ('FOOD','Southern Street Food Carnival','Chennai','Food',28,199,350,'Discover regional flavors, cooking demonstrations and food stalls.'),
+      ('ART','Canvas & Culture Weekend','Bengaluru','Arts',35,249,120,'Explore contemporary artwork and creative workshops.'),
+      ('BIZ','Founders Connect Expo','Hyderabad','Business',42,999,160,'Meet aspiring entrepreneurs and explore startup showcases.'),
+      ('FILM','Indie Cinema Showcase','Chennai','Entertainment',49,349,150,'Discover independent short films and filmmaker conversations.'),
+      ('WELL','Sunrise Wellness Retreat','Coimbatore','Wellness',56,599,80,'Enjoy guided yoga, mindfulness and wellness activities.'),
+      ('CULT','Heritage & Rhythm Festival','Madurai','Culture',63,299,300,'Celebrate regional music, dance and traditional crafts.'),
+      ('GAMES','Next Level Gaming Arena','Bengaluru','Gaming',70,449,200,'Experience friendly esports competitions and gaming showcases.'),
+      ('FAMILY','Family Adventure Day','Coimbatore','Family',77,399,250,'Enjoy interactive activities, games and family entertainment.')]
+    with connect() as db:
+        for code,name,venue,category,days,price,seats,description in catalog:
+            date=(datetime.now(timezone.utc)+timedelta(days=days)).replace(hour=12,minute=30,second=0,microsecond=0).isoformat()
+            db.execute('insert or ignore into events(code,name,venue,category,date,price,seats,description) values(?,?,?,?,?,?,?,?)',('DEMO-'+code,name,venue+' — Demo venue',category,date,price*100,seats,'Fictional demonstration event. '+description))
+@app.post('/api/admin/demo-events')
+def add_demo_events(user=Depends(admin)):
+    if os.getenv('EVENTORA_DEMO_EVENTS')!='1': fail(403,'Demo catalog disabled')
+    seed_demo_events()
+    return {'message':'Demo catalog loaded'}
