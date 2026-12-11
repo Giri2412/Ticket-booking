@@ -219,3 +219,54 @@ def redeem_ticket(body:TicketCheck,user=Depends(admin)):
             db.execute('insert into ticket_redemptions values(?,?,?)',(verified['booking_id'],now(),user['id']))
         except sqlite3.IntegrityError: fail(409,'Ticket already redeemed')
         return {**verified,'redeemed':True}
+
+def account_schema(db):
+    db.execute("CREATE TABLE IF NOT EXISTS profiles(user_id INTEGER PRIMARY KEY REFERENCES users(id), name TEXT NOT NULL DEFAULT '', interests TEXT NOT NULL DEFAULT '')")
+    db.execute("CREATE TABLE IF NOT EXISTS favorites(user_id INTEGER REFERENCES users(id), event_id INTEGER REFERENCES events(id) ON DELETE CASCADE, PRIMARY KEY(user_id,event_id))")
+class Profile(BaseModel):
+    name:str=Field(default='',max_length=100)
+    interests:str=Field(default='',max_length=500)
+@app.get('/api/profile')
+def profile(user=Depends(current)):
+    with connect() as db:
+        account_schema(db)
+        p=db.execute('select name,interests from profiles where user_id=?',(user['id'],)).fetchone()
+        return {'email':user['email'],**(dict(p) if p else {'name':'','interests':''})}
+@app.put('/api/profile')
+def save_profile(body:Profile,user=Depends(current)):
+    with connect() as db:
+        account_schema(db)
+        db.execute('insert into profiles values(?,?,?) on conflict(user_id) do update set name=excluded.name,interests=excluded.interests',(user['id'],body.name.strip(),body.interests.strip()))
+    return profile(user)
+@app.get('/api/favorites')
+def favorites(user=Depends(current)):
+    with connect() as db:
+        account_schema(db)
+        return [display(r) for r in db.execute('select e.* from events e join favorites f on e.id=f.event_id where f.user_id=? order by e.date',(user['id'],))]
+@app.put('/api/favorites/{id}')
+def favorite(id:int,user=Depends(current)):
+    with connect() as db:
+        account_schema(db);event(db,id)
+        db.execute('insert or ignore into favorites values(?,?)',(user['id'],id))
+    return {'saved':True}
+@app.delete('/api/favorites/{id}')
+def unfavorite(id:int,user=Depends(current)):
+    with connect() as db:
+        account_schema(db);db.execute('delete from favorites where user_id=? and event_id=?',(user['id'],id))
+    return {'saved':False}
+@app.get('/api/recommendations')
+def recommendations(user=Depends(current)):
+    with connect() as db:
+        account_schema(db)
+        p=db.execute('select interests from profiles where user_id=?',(user['id'],)).fetchone()
+        interests={x.strip().casefold() for x in (p[0] if p else '').split(',') if x.strip()}
+        scores={}
+        for row in db.execute("select e.category,count(*) as n from bookings b join events e on e.id=b.event_id where b.user_id=? and b.status='confirmed' group by e.category",(user['id'],)):
+            scores[row['category'].casefold()]=row['n']*3
+        for row in db.execute('select e.category from favorites f join events e on e.id=f.event_id where f.user_id=?',(user['id'],)):
+            k=row[0].casefold();scores[k]=scores.get(k,0)+2
+        events=[display(r) for r in db.execute('select * from events where date>? and seats>0 order by date',(now(),))]
+        for e in events:
+            k=e['category'].casefold();e['match_score']=scores.get(k,0)+(5 if k in interests else 0)
+            e['reason']='Matches your interests or activity' if e['match_score'] else 'Upcoming available event'
+        return sorted(events,key=lambda e:-e['match_score'])[:12]
