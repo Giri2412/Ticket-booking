@@ -144,13 +144,11 @@ def add(id:int,body:Seats,user=Depends(admin)):
         db.execute('BEGIN IMMEDIATE'); event(db,id); db.execute('update events set seats=seats+? where id=?',(body.seats,id)); return display(event(db,id))
 @app.post('/api/events/{id}/book',status_code=201)
 def book(id:int,body:Tickets,user=Depends(current)):
-    if payment_enabled():
-        with connect() as db:
-            if event(db,id)['price']>0: fail(409,'Use payment checkout for paid events')
     return reserve(id,body,user)
 def reserve(id,body,user):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE'); e=event(db,id)
+        if payment_enabled() and e['price']>0: fail(409,'Use payment checkout for paid events')
         if e['date']<=now(): fail(409,'Event already started')
         if e['seats']<body.tickets: fail(409,'Insufficient seats')
         seat_schema(db)
