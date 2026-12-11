@@ -160,6 +160,8 @@ def cancel(id:int,user=Depends(current)):
         if not b: fail(404,'Booking not found')
         if b['user_id']!=user['id']: fail(403,'Not your booking')
         if b['status']!='confirmed' or event(db,b['event_id'])['date']<=now(): fail(409,'Booking cannot be cancelled')
+        db.execute('CREATE TABLE IF NOT EXISTS ticket_redemptions(booking_id INTEGER PRIMARY KEY REFERENCES bookings(id), redeemed_at TEXT NOT NULL, admin_id INTEGER NOT NULL REFERENCES users(id))')
+        if db.execute('select 1 from ticket_redemptions where booking_id=?',(id,)).fetchone(): fail(409,'Redeemed booking cannot be cancelled')
         seat_schema(db); db.execute('delete from assigned_seats where booking_id=?',(id,)); db.execute("update bookings set status='cancelled' where id=?",(id,)); db.execute('update events set seats=seats+? where id=?',(b['tickets'],b['event_id'])); return {'status':'cancelled'}
 
 @app.get('/api/admin/analytics')
@@ -202,3 +204,16 @@ def verify_ticket(body:TicketCheck,user=Depends(admin)):
         b=db.execute('select b.*,e.name from bookings b join events e on e.id=b.event_id where b.id=? and b.event_id=?',(bid,eid)).fetchone()
         if not b or b['status']!='confirmed': fail(409,'Ticket is no longer valid')
         return {'valid':True,'booking_id':bid,'event':b['name'],'tickets':b['tickets'],'status':b['status']}
+
+@app.post('/api/admin/tickets/redeem')
+def redeem_ticket(body:TicketCheck,user=Depends(admin)):
+    verified=verify_ticket(body,user)
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        b=db.execute('select status from bookings where id=?',(verified['booking_id'],)).fetchone()
+        if not b or b['status']!='confirmed': fail(409,'Ticket is no longer valid')
+        db.execute('CREATE TABLE IF NOT EXISTS ticket_redemptions(booking_id INTEGER PRIMARY KEY REFERENCES bookings(id), redeemed_at TEXT NOT NULL, admin_id INTEGER NOT NULL REFERENCES users(id))')
+        try:
+            db.execute('insert into ticket_redemptions values(?,?,?)',(verified['booking_id'],now(),user['id']))
+        except sqlite3.IntegrityError: fail(409,'Ticket already redeemed')
+        return {**verified,'redeemed':True}
