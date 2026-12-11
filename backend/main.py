@@ -1,3 +1,5 @@
+import smtplib
+from email.message import EmailMessage
 import os, sqlite3, hashlib, secrets, hmac, base64, json, time
 from datetime import datetime, timezone
 from contextlib import contextmanager, asynccontextmanager
@@ -149,7 +151,9 @@ def book(id:int,body:Tickets,user=Depends(current)):
         db.execute('update events set seats=seats-? where id=?',(body.tickets,id)); bid=db.execute("insert into bookings(user_id,event_id,tickets,total_price,booked_at,status) values(?,?,?,?,?,'confirmed')",(user['id'],id,body.tickets,e['price']*body.tickets,now())).lastrowid
         if body.seat_numbers is not None:
             db.executemany('insert into assigned_seats(event_id,seat_number,booking_id) values(?,?,?)',[(id,n,bid) for n in body.seat_numbers])
-        return display(db.execute('select * from bookings where id=?',(bid,)).fetchone())
+        result=display(db.execute('select * from bookings where id=?',(bid,)).fetchone())
+        queue_email(db,user['id'],bid,'confirmed')
+        return result
 @app.get('/api/bookings/me')
 def mine(user=Depends(current)):
     with connect() as db: return [display(r) for r in db.execute('select b.*,e.name,e.date from bookings b join events e on e.id=b.event_id where user_id=? order by booked_at desc',(user['id'],))]
@@ -162,7 +166,7 @@ def cancel(id:int,user=Depends(current)):
         if b['status']!='confirmed' or event(db,b['event_id'])['date']<=now(): fail(409,'Booking cannot be cancelled')
         db.execute('CREATE TABLE IF NOT EXISTS ticket_redemptions(booking_id INTEGER PRIMARY KEY REFERENCES bookings(id), redeemed_at TEXT NOT NULL, admin_id INTEGER NOT NULL REFERENCES users(id))')
         if db.execute('select 1 from ticket_redemptions where booking_id=?',(id,)).fetchone(): fail(409,'Redeemed booking cannot be cancelled')
-        seat_schema(db); db.execute('delete from assigned_seats where booking_id=?',(id,)); db.execute("update bookings set status='cancelled' where id=?",(id,)); db.execute('update events set seats=seats+? where id=?',(b['tickets'],b['event_id'])); return {'status':'cancelled'}
+        seat_schema(db); db.execute('delete from assigned_seats where booking_id=?',(id,)); db.execute("update bookings set status='cancelled' where id=?",(id,)); db.execute('update events set seats=seats+? where id=?',(b['tickets'],b['event_id'])); queue_email(db,user['id'],id,'cancelled'); return {'status':'cancelled'}
 
 @app.get('/api/admin/analytics')
 def analytics(user=Depends(admin)):
@@ -270,3 +274,35 @@ def recommendations(user=Depends(current)):
             k=e['category'].casefold();e['match_score']=scores.get(k,0)+(5 if k in interests else 0)
             e['reason']='Matches your interests or activity' if e['match_score'] else 'Upcoming available event'
         return sorted(events,key=lambda e:-e['match_score'])[:12]
+
+def email_schema(db):
+    db.execute("CREATE TABLE IF NOT EXISTS email_outbox(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id),booking_id INTEGER NOT NULL REFERENCES bookings(id),kind TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending', UNIQUE(booking_id,kind))")
+def queue_email(db,uid,bid,kind):
+    email_schema(db)
+    db.execute('insert or ignore into email_outbox(user_id,booking_id,kind) values(?,?,?)',(uid,bid,kind))
+@app.get('/api/admin/email-outbox')
+def outbox(user=Depends(admin)):
+    with connect() as db:
+        email_schema(db)
+        return [dict(r) for r in db.execute('select id,booking_id,kind,status from email_outbox order by id desc limit 100')]
+@app.post('/api/admin/email-outbox/{id}/send')
+def send_email(id:int,user=Depends(admin)):
+    host=os.getenv('SMTP_HOST'); sender=os.getenv('SMTP_FROM')
+    if not host or not sender: fail(503,'SMTP is not configured')
+    with connect() as db:
+        email_schema(db);db.execute('BEGIN IMMEDIATE')
+        row=db.execute('select o.*,u.email,e.name from email_outbox o join users u on u.id=o.user_id join bookings b on b.id=o.booking_id join events e on e.id=b.event_id where o.id=?',(id,)).fetchone()
+        if not row: fail(404,'Notification not found')
+        if row['status']!='pending': fail(409,'Notification already sent or processing')
+        db.execute("update email_outbox set status='processing' where id=?",(id,))
+    try:
+        msg=EmailMessage();msg['From']=sender;msg['To']=row['email'];msg['Subject']='Eventora reservation '+row['kind']
+        msg.set_content("Your reservation EV-%06d for %s is %s. Sign in to Eventora to review your booking."%(row['booking_id'],row['name'],row['kind']))
+        with smtplib.SMTP_SSL(host,int(os.getenv('SMTP_PORT','465')),timeout=15) as smtp:
+            if os.getenv('SMTP_USER'): smtp.login(os.environ['SMTP_USER'],os.environ['SMTP_PASSWORD'])
+            smtp.send_message(msg)
+    except Exception:
+        with connect() as db: db.execute("update email_outbox set status='failed' where id=?",(id,))
+        fail(502,'Email delivery failed; administrator review required')
+    with connect() as db: db.execute("update email_outbox set status='sent' where id=?",(id,))
+    return {'status':'sent'}
