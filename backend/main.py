@@ -1,3 +1,4 @@
+import urllib.request, urllib.error
 import smtplib
 from email.message import EmailMessage
 import os, sqlite3, hashlib, secrets, hmac, base64, json, time
@@ -75,7 +76,7 @@ def seat_schema(db):
     db.execute('CREATE TABLE IF NOT EXISTS assigned_seats(event_id INTEGER NOT NULL REFERENCES events(id), seat_number INTEGER NOT NULL, booking_id INTEGER NOT NULL REFERENCES bookings(id), PRIMARY KEY(event_id,seat_number))')
 def seat_state(db,id):
     e=event(db,id)
-    reserved=db.execute("select coalesce(sum(tickets),0) from bookings where event_id=? and status='confirmed'",(id,)).fetchone()[0]
+    reserved=db.execute("select coalesce(sum(tickets),0) from bookings where event_id=? and status in ('confirmed','payment_pending')",(id,)).fetchone()[0]
     assigned={r[0] for r in db.execute('select seat_number from assigned_seats where event_id=?',(id,))}
     capacity=e['seats']+reserved
     if assigned: capacity=max(capacity,max(assigned))
@@ -138,6 +139,11 @@ def add(id:int,body:Seats,user=Depends(admin)):
         db.execute('BEGIN IMMEDIATE'); event(db,id); db.execute('update events set seats=seats+? where id=?',(body.seats,id)); return display(event(db,id))
 @app.post('/api/events/{id}/book',status_code=201)
 def book(id:int,body:Tickets,user=Depends(current)):
+    if payment_enabled():
+        with connect() as db:
+            if event(db,id)['price']>0: fail(409,'Use payment checkout for paid events')
+    return reserve(id,body,user)
+def reserve(id,body,user):
     with connect() as db:
         db.execute('BEGIN IMMEDIATE'); e=event(db,id)
         if e['date']<=now(): fail(409,'Event already started')
@@ -163,6 +169,8 @@ def cancel(id:int,user=Depends(current)):
         db.execute('BEGIN IMMEDIATE'); b=db.execute('select * from bookings where id=?',(id,)).fetchone()
         if not b: fail(404,'Booking not found')
         if b['user_id']!=user['id']: fail(403,'Not your booking')
+        payment_schema(db)
+        if db.execute('select 1 from payment_orders where booking_id=?',(id,)).fetchone(): fail(409,'Paid or pending reservations require administrator payment review')
         if b['status']!='confirmed' or event(db,b['event_id'])['date']<=now(): fail(409,'Booking cannot be cancelled')
         db.execute('CREATE TABLE IF NOT EXISTS ticket_redemptions(booking_id INTEGER PRIMARY KEY REFERENCES bookings(id), redeemed_at TEXT NOT NULL, admin_id INTEGER NOT NULL REFERENCES users(id))')
         if db.execute('select 1 from ticket_redemptions where booking_id=?',(id,)).fetchone(): fail(409,'Redeemed booking cannot be cancelled')
@@ -309,4 +317,57 @@ def send_email(id:int,user=Depends(admin)):
 
 @app.get('/api/payment/status')
 def payment_status(user=Depends(current)):
-    return {'enabled':False,'mode':'reservation_only','message':'Online payments are not configured. No payment has been collected.'}
+    return {'enabled':payment_enabled(),'mode':'test' if payment_enabled() else 'reservation_only'}
+
+def payment_enabled():
+    return os.getenv('RAZORPAY_KEY_ID','').startswith('rzp_test_') and bool(os.getenv('RAZORPAY_KEY_SECRET'))
+def gateway(path,body=None):
+    if not payment_enabled(): fail(503,'Razorpay test mode not configured')
+    auth=base64.b64encode((os.environ['RAZORPAY_KEY_ID']+':'+os.environ['RAZORPAY_KEY_SECRET']).encode()).decode()
+    req=urllib.request.Request('https://api.razorpay.com/v1/'+path,data=json.dumps(body).encode() if body is not None else None,headers={'Authorization':'Basic '+auth,'Content-Type':'application/json'})
+    try:
+        with urllib.request.urlopen(req,timeout=15) as response: return json.load(response)
+    except (OSError,ValueError): fail(502,'Payment provider unavailable')
+def payment_schema(db):
+    db.execute("CREATE TABLE IF NOT EXISTS payment_orders(order_id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id),booking_id INTEGER UNIQUE REFERENCES bookings(id),amount INTEGER NOT NULL,payment_id TEXT UNIQUE,status TEXT NOT NULL DEFAULT 'pending')")
+@app.post('/api/payments/orders/{id}')
+def create_payment(id:int,body:Tickets,user=Depends(current)):
+    if not payment_enabled(): fail(503,'Razorpay test mode not configured')
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE');payment_schema(db);seat_schema(db)
+        e=event(db,id)
+        if e['date']<=now() or e['seats']<body.tickets: fail(409,'Event or seats unavailable')
+        amount=e['price']*body.tickets
+        if amount<100: fail(422,'Minimum test payment is INR 1')
+        if body.seat_numbers is not None:
+            _,capacity,taken=seat_state(db,id)
+            if len(body.seat_numbers)!=body.tickets or len(set(body.seat_numbers))!=body.tickets or any(n<1 or n>capacity for n in body.seat_numbers): fail(422,'Invalid seats')
+            if taken.intersection(body.seat_numbers): fail(409,'Seats unavailable')
+        order=gateway('orders',{'amount':amount,'currency':'INR','receipt':secrets.token_hex(16),'partial_payment':False})
+        if order.get('amount')!=amount or order.get('currency')!='INR': fail(502,'Unexpected order response')
+        db.execute('update events set seats=seats-? where id=?',(body.tickets,id))
+        bid=db.execute("insert into bookings(user_id,event_id,tickets,total_price,booked_at,status) values(?,?,?,?,?,'payment_pending')",(user['id'],id,body.tickets,amount,now())).lastrowid
+        if body.seat_numbers: db.executemany('insert into assigned_seats values(?,?,?)',[(id,n,bid) for n in body.seat_numbers])
+        db.execute('insert into payment_orders(order_id,user_id,booking_id,amount) values(?,?,?,?)',(order['id'],user['id'],bid,amount))
+        return {'order_id':order['id'],'amount':amount,'currency':'INR','key':os.environ['RAZORPAY_KEY_ID'],'booking_id':bid}
+class PaymentProof(BaseModel):
+    razorpay_order_id:str=Field(pattern=r'^order_[A-Za-z0-9]+$')
+    razorpay_payment_id:str=Field(pattern=r'^pay_[A-Za-z0-9]+$')
+    razorpay_signature:str=Field(pattern=r'^[a-f0-9]{64}$')
+@app.post('/api/payments/verify')
+def verify_payment(body:PaymentProof,user=Depends(current)):
+    if not payment_enabled(): fail(503,'Razorpay test mode not configured')
+    with connect() as db:
+        payment_schema(db)
+        order=db.execute('select * from payment_orders where order_id=? and user_id=?',(body.razorpay_order_id,user['id'])).fetchone()
+        if not order: fail(404,'Order not found')
+        expected=hmac.new(os.environ['RAZORPAY_KEY_SECRET'].encode(),(order['order_id']+'|'+body.razorpay_payment_id).encode(),hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected,body.razorpay_signature): fail(400,'Invalid payment signature')
+    p=gateway('payments/'+body.razorpay_payment_id)
+    if p.get('status')!='captured' or p.get('order_id')!=order['order_id'] or p.get('amount')!=order['amount'] or p.get('currency')!='INR': fail(409,'Payment capture not verified')
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        db.execute("update payment_orders set status='paid',payment_id=? where order_id=?",(body.razorpay_payment_id,order['order_id']))
+        db.execute("update bookings set status='confirmed' where id=? and status='payment_pending'",(order['booking_id'],))
+        queue_email(db,user['id'],order['booking_id'],'confirmed')
+        return {'status':'paid','booking_id':order['booking_id']}
