@@ -203,7 +203,9 @@ def verify_ticket(body:TicketCheck,user=Depends(admin)):
     with connect() as db:
         b=db.execute('select b.*,e.name from bookings b join events e on e.id=b.event_id where b.id=? and b.event_id=?',(bid,eid)).fetchone()
         if not b or b['status']!='confirmed': fail(409,'Ticket is no longer valid')
-        return {'valid':True,'booking_id':bid,'event':b['name'],'tickets':b['tickets'],'status':b['status']}
+        db.execute('CREATE TABLE IF NOT EXISTS ticket_redemptions(booking_id INTEGER PRIMARY KEY REFERENCES bookings(id), redeemed_at TEXT NOT NULL, admin_id INTEGER NOT NULL REFERENCES users(id))')
+        redeemed=db.execute('select redeemed_at from ticket_redemptions where booking_id=?',(bid,)).fetchone()
+        return {'valid':True,'booking_id':bid,'event':b['name'],'tickets':b['tickets'],'status':b['status'],'redeemed':bool(redeemed)}
 
 @app.post('/api/admin/tickets/redeem')
 def redeem_ticket(body:TicketCheck,user=Depends(admin)):
