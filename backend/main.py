@@ -65,8 +65,30 @@ class Event(BaseModel):
     def values(self):
         if self.date.tzinfo is None: fail(422,'Date must include timezone')
         return (self.code,self.name,self.venue,self.category,self.date.astimezone(timezone.utc).isoformat(),int(self.price*100),self.seats)
-class Tickets(BaseModel): tickets:StrictInt=Field(ge=1)
+class Tickets(BaseModel):
+    tickets:StrictInt=Field(ge=1)
+    seat_numbers:list[StrictInt]|None=None
 class Seats(BaseModel): seats:StrictInt=Field(ge=1)
+def seat_schema(db):
+    db.execute('CREATE TABLE IF NOT EXISTS assigned_seats(event_id INTEGER NOT NULL REFERENCES events(id), seat_number INTEGER NOT NULL, booking_id INTEGER NOT NULL REFERENCES bookings(id), PRIMARY KEY(event_id,seat_number))')
+def seat_state(db,id):
+    e=event(db,id)
+    reserved=db.execute("select coalesce(sum(tickets),0) from bookings where event_id=? and status='confirmed'",(id,)).fetchone()[0]
+    assigned={r[0] for r in db.execute('select seat_number from assigned_seats where event_id=?',(id,))}
+    capacity=e['seats']+reserved
+    if assigned: capacity=max(capacity,max(assigned))
+    legacy=max(0,reserved-len(assigned))
+    blocked=set()
+    for n in range(1,capacity+1):
+        if len(blocked)>=legacy: break
+        if n not in assigned: blocked.add(n)
+    return e,capacity,assigned|blocked
+@app.get('/api/events/{id}/seats')
+def seats(id:int,user=Depends(current)):
+    with connect() as db:
+        seat_schema(db); e,capacity,taken=seat_state(db,id)
+        if capacity>500: fail(409,'Seat map unavailable for large events')
+        return {'capacity':capacity,'available':e['seats'],'unavailable':sorted(taken)}
 def event(db,id):
     row=db.execute('select * from events where id=?',(id,)).fetchone()
     if not row: fail(404,'Event not found')
@@ -114,7 +136,15 @@ def book(id:int,body:Tickets,user=Depends(current)):
         db.execute('BEGIN IMMEDIATE'); e=event(db,id)
         if e['date']<=now(): fail(409,'Event already started')
         if e['seats']<body.tickets: fail(409,'Insufficient seats')
+        seat_schema(db)
+        if body.seat_numbers is not None:
+            _,capacity,taken=seat_state(db,id)
+            if capacity>500: fail(409,'Seat map unavailable for large events')
+            if len(body.seat_numbers)!=body.tickets or len(set(body.seat_numbers))!=body.tickets or any(n<1 or n>capacity for n in body.seat_numbers): fail(422,'Invalid seat selection')
+            if taken.intersection(body.seat_numbers): fail(409,'Selected seats are no longer available')
         db.execute('update events set seats=seats-? where id=?',(body.tickets,id)); bid=db.execute("insert into bookings(user_id,event_id,tickets,total_price,booked_at,status) values(?,?,?,?,?,'confirmed')",(user['id'],id,body.tickets,e['price']*body.tickets,now())).lastrowid
+        if body.seat_numbers is not None:
+            db.executemany('insert into assigned_seats(event_id,seat_number,booking_id) values(?,?,?)',[(id,n,bid) for n in body.seat_numbers])
         return display(db.execute('select * from bookings where id=?',(bid,)).fetchone())
 @app.get('/api/bookings/me')
 def mine(user=Depends(current)):
@@ -126,7 +156,7 @@ def cancel(id:int,user=Depends(current)):
         if not b: fail(404,'Booking not found')
         if b['user_id']!=user['id']: fail(403,'Not your booking')
         if b['status']!='confirmed' or event(db,b['event_id'])['date']<=now(): fail(409,'Booking cannot be cancelled')
-        db.execute("update bookings set status='cancelled' where id=?",(id,)); db.execute('update events set seats=seats+? where id=?',(b['tickets'],b['event_id'])); return {'status':'cancelled'}
+        seat_schema(db); db.execute('delete from assigned_seats where booking_id=?',(id,)); db.execute("update bookings set status='cancelled' where id=?",(id,)); db.execute('update events set seats=seats+? where id=?',(b['tickets'],b['event_id'])); return {'status':'cancelled'}
 
 @app.get('/api/admin/analytics')
 def analytics(user=Depends(admin)):
