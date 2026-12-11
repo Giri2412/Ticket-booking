@@ -127,3 +127,19 @@ def cancel(id:int,user=Depends(current)):
         if b['user_id']!=user['id']: fail(403,'Not your booking')
         if b['status']!='confirmed' or event(db,b['event_id'])['date']<=now(): fail(409,'Booking cannot be cancelled')
         db.execute("update bookings set status='cancelled' where id=?",(id,)); db.execute('update events set seats=seats+? where id=?',(b['tickets'],b['event_id'])); return {'status':'cancelled'}
+
+@app.get('/api/admin/analytics')
+def analytics(user=Depends(admin)):
+    with connect() as db:
+        totals=dict(db.execute("""select count(*) as bookings,
+            coalesce(sum(case when status='confirmed' then tickets else 0 end),0) as tickets,
+            coalesce(sum(case when status='confirmed' then total_price else 0 end),0) as reserved_value,
+            coalesce(sum(case when status='cancelled' then 1 else 0 end),0) as cancellations from bookings""").fetchone())
+        totals['reserved_value']/=100
+        totals['events']=db.execute('select count(*) from events').fetchone()[0]
+        rows=[dict(r) for r in db.execute("""select e.id,e.name,e.seats as available,
+            coalesce(sum(case when b.status='confirmed' then b.tickets else 0 end),0) as reserved,
+            coalesce(sum(case when b.status='confirmed' then b.total_price else 0 end),0) as reserved_value
+            from events e left join bookings b on e.id=b.event_id group by e.id order by reserved desc,e.id""")]
+        for row in rows: row['reserved_value']/=100
+        return {'totals':totals,'events':rows}
