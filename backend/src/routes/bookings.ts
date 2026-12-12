@@ -12,6 +12,13 @@ import { parsePositiveIntId } from "../utils/validation";
 
 export const bookingsRouter = Router();
 
+function withReferenceCode<T extends { id: number }>(booking: T) {
+  return {
+    ...booking,
+    referenceCode: `TKT-${String(booking.id).padStart(6, "0")}`,
+  };
+}
+
 bookingsRouter.post(
   "/",
   requireAuth,
@@ -65,7 +72,7 @@ bookingsRouter.post(
       });
     });
 
-    res.status(201).json({ booking });
+    res.status(201).json({ booking: withReferenceCode(booking) });
   })
 );
 
@@ -79,7 +86,36 @@ bookingsRouter.get(
       orderBy: { createdAt: "desc" },
     });
 
-    res.status(200).json({ bookings });
+    res.status(200).json({ bookings: bookings.map(withReferenceCode) });
+  })
+);
+
+bookingsRouter.get(
+  "/stats",
+  requireAuth,
+  requireAdmin,
+  asyncHandler(async (_req: AuthenticatedRequest, res: Response) => {
+    const [totalEvents, confirmedAgg, cancelledCount] = await Promise.all([
+      prisma.event.count(),
+      prisma.booking.aggregate({
+        where: { status: "CONFIRMED" },
+        _count: { id: true },
+        _sum: { seats: true, totalPriceCents: true },
+      }),
+      prisma.booking.count({ where: { status: "CANCELLED" } }),
+    ]);
+
+    const confirmedBookings = confirmedAgg._count.id;
+    res.status(200).json({
+      stats: {
+        totalEvents,
+        totalBookings: confirmedBookings + cancelledCount,
+        confirmedBookings,
+        cancelledBookings: cancelledCount,
+        seatsSold: confirmedAgg._sum.seats ?? 0,
+        totalRevenueCents: confirmedAgg._sum.totalPriceCents ?? 0,
+      },
+    });
   })
 );
 
@@ -96,7 +132,41 @@ bookingsRouter.get(
       orderBy: { createdAt: "desc" },
     });
 
-    res.status(200).json({ bookings });
+    res.status(200).json({ bookings: bookings.map(withReferenceCode) });
+  })
+);
+
+bookingsRouter.get(
+  "/:id",
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const bookingId = parsePositiveIntId(req.params.id);
+    if (!bookingId) {
+      res.status(400).json({ error: "Invalid booking id" });
+      return;
+    }
+
+    const booking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        event: true,
+        user: { select: USER_PUBLIC_SELECT },
+      },
+    });
+
+    if (!booking) {
+      res.status(404).json({ error: "Booking not found" });
+      return;
+    }
+
+    if (booking.userId !== req.user!.id && req.user!.role !== "ADMIN") {
+      res
+        .status(403)
+        .json({ error: "You are not authorized to view this booking" });
+      return;
+    }
+
+    res.status(200).json({ booking: withReferenceCode(booking) });
   })
 );
 
@@ -145,6 +215,8 @@ bookingsRouter.patch(
       });
     });
 
-    res.status(200).json({ booking });
+    res
+      .status(200)
+      .json({ booking: booking ? withReferenceCode(booking) : null });
   })
 );

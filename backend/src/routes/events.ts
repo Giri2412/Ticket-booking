@@ -11,9 +11,16 @@ eventsRouter.get(
   "/",
   asyncHandler(async (req, res: Response) => {
     const q = readTrimmedString(req.query.q);
+    const availableOnly = req.query.availableOnly === "true";
+    const sort = readTrimmedString(req.query.sort);
+    const rawPage = Number(req.query.page ?? 1);
+    const rawLimit = Number(req.query.limit ?? 20);
+    const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+    const limit =
+      Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 50) : 20;
 
-    const events = await prisma.event.findMany({
-      where: q
+    const where = {
+      ...(q
         ? {
             OR: [
               { title: { contains: q } },
@@ -21,11 +28,38 @@ eventsRouter.get(
               { description: { contains: q } },
             ],
           }
-        : undefined,
-      orderBy: { date: "asc" },
-    });
+        : {}),
+      ...(availableOnly ? { availableSeats: { gt: 0 } } : {}),
+    };
 
-    res.status(200).json({ events });
+    const orderBy =
+      sort === "price_asc"
+        ? ({ priceCents: "asc" } as const)
+        : sort === "price_desc"
+          ? ({ priceCents: "desc" } as const)
+          : sort === "date_desc"
+            ? ({ date: "desc" } as const)
+            : ({ date: "asc" } as const);
+
+    const [events, total] = await Promise.all([
+      prisma.event.findMany({
+        where,
+        orderBy,
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.event.count({ where }),
+    ]);
+
+    res.status(200).json({
+      events,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
   })
 );
 
