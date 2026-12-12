@@ -37,18 +37,22 @@ describe("Events API", () => {
       await prisma.event.createMany({
         data: [
           {
+            code: "JAZZ-01",
             title: "Jazz Night",
             description: "Smooth jazz live",
             venue: "Blue Note Hall",
+            category: "concert",
             date: new Date("2027-03-10T19:00:00Z"),
             totalSeats: 100,
             availableSeats: 100,
             priceCents: 2500,
           },
           {
+            code: "TECH-01",
             title: "Tech Summit",
             description: "Fullstack conference",
             venue: "Convention Center",
+            category: "conference",
             date: new Date("2027-02-01T09:00:00Z"),
             totalSeats: 200,
             availableSeats: 150,
@@ -74,9 +78,11 @@ describe("Events API", () => {
     it("returns event details or 404/400 for missing/invalid id", async () => {
       const created = await prisma.event.create({
         data: {
+          code: "ROCK-01",
           title: "Indie Rock Live",
           description: "Evening concert",
           venue: "Arena One",
+          category: "concert",
           date: new Date("2027-04-05T20:00:00Z"),
           totalSeats: 80,
           availableSeats: 80,
@@ -103,9 +109,11 @@ describe("Events API", () => {
   describe("POST /api/events", () => {
     it("requires ADMIN role (401 unauthenticated, 403 USER, 201 ADMIN)", async () => {
       const payload = {
+        code: "SYMP-01",
         title: "Symphony Gala",
         description: "Orchestral showcase",
         venue: "Grand Opera",
+        category: "concert",
         date: "2027-05-20T18:30:00.000Z",
         totalSeats: 120,
         priceCents: 4500,
@@ -160,9 +168,11 @@ describe("Events API", () => {
 
       const event = await prisma.event.create({
         data: {
+          code: "WORK-01",
           title: "Workshop",
           description: "Original description",
           venue: "Room A",
+          category: "conference",
           date: new Date("2027-06-01T10:00:00Z"),
           totalSeats: 10,
           availableSeats: 4,
@@ -211,9 +221,11 @@ describe("Events API", () => {
 
       const emptyEvent = await prisma.event.create({
         data: {
+          code: "EMPTY-01",
           title: "Empty Event",
           description: "No bookings",
           venue: "Studio",
+          category: "theatre",
           date: new Date("2027-07-01T10:00:00Z"),
           totalSeats: 20,
           availableSeats: 20,
@@ -228,9 +240,11 @@ describe("Events API", () => {
 
       const bookedEvent = await prisma.event.create({
         data: {
+          code: "BOOKED-01",
           title: "Booked Event",
           description: "Has booking",
           venue: "Main Hall",
+          category: "concert",
           date: new Date("2027-08-01T10:00:00Z"),
           totalSeats: 20,
           availableSeats: 18,

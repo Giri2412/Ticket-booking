@@ -20,9 +20,11 @@ model User {
 
 model Event {
   id             Int       @id @default(autoincrement())
+  code           String    @unique
   title          String
   description    String
   venue          String
+  category       String    @default("concert")
   date           DateTime
   totalSeats     Int
   availableSeats Int

@@ -71,9 +71,11 @@ describe("Production Hardening & Health", () => {
 
     const pastEvent = await prisma.event.create({
       data: {
+        code: `PAST-${Date.now()}`,
         title: "Yesterday Concert",
         description: "Already happened",
         venue: "Old Hall",
+        category: "concert",
         date: new Date(Date.now() - 24 * 60 * 60 * 1000),
         totalSeats: 50,
         availableSeats: 50,

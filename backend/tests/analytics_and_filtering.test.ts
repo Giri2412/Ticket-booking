@@ -35,36 +35,44 @@ describe("Analytics, Filtering & Ticket Receipt API", () => {
     await prisma.event.createMany({
       data: [
         {
+          code: "SOLD-01",
           title: "Sold Out Show",
           description: "Full house",
           venue: "Arena A",
+          category: "concert",
           date: new Date("2027-03-01T19:00:00Z"),
           totalSeats: 10,
           availableSeats: 0,
           priceCents: 9900,
         },
         {
+          code: "BUD-01",
           title: "Budget Meetup",
           description: "Affordable",
           venue: "Hall B",
+          category: "conference",
           date: new Date("2027-04-01T19:00:00Z"),
           totalSeats: 50,
           availableSeats: 20,
           priceCents: 1000,
         },
         {
+          code: "VIP-01",
           title: "VIP Gala",
           description: "Premium",
           venue: "Grand Ballroom",
+          category: "theatre",
           date: new Date("2027-05-01T19:00:00Z"),
           totalSeats: 50,
           availableSeats: 25,
           priceCents: 7500,
         },
         {
+          code: "STD-01",
           title: "Standard Concert",
           description: "Live music",
           venue: "Stage C",
+          category: "concert",
           date: new Date("2027-06-01T19:00:00Z"),
           totalSeats: 50,
           availableSeats: 40,
@@ -103,9 +111,11 @@ describe("Analytics, Filtering & Ticket Receipt API", () => {
 
     const ev1 = await prisma.event.create({
       data: {
+        code: "STAT-01",
         title: "Event One",
         description: "Desc",
         venue: "Venue 1",
+        category: "concert",
         date: new Date("2027-07-01T18:00:00Z"),
         totalSeats: 100,
         availableSeats: 100,
@@ -152,9 +162,11 @@ describe("Analytics, Filtering & Ticket Receipt API", () => {
 
     const ev = await prisma.event.create({
       data: {
+        code: "RCPT-01",
         title: "Receipt Concert",
         description: "With ticket pass",
         venue: "Hall X",
+        category: "concert",
         date: new Date("2027-08-01T18:00:00Z"),
         totalSeats: 30,
         availableSeats: 30,

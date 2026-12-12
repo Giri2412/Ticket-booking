@@ -42,9 +42,11 @@ describe("Bugfix Regressions", () => {
 
     const event = await prisma.event.create({
       data: {
+        code: "BUG-01",
         title: "Valid Event",
         description: "Test",
         venue: "Hall",
+        category: "concert",
         date: new Date("2027-10-01T18:00:00Z"),
         totalSeats: 20,
         availableSeats: 20,

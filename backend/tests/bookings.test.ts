@@ -25,9 +25,11 @@ async function createEvent(overrides?: Partial<{ totalSeats: number; availableSe
   const availableSeats = overrides?.availableSeats ?? totalSeats;
   return prisma.event.create({
     data: {
+      code: `LIVE-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
       title: "Live Concert",
       description: "Main stage concert",
       venue: "City Arena",
+      category: "concert",
       date: new Date("2027-09-15T19:30:00Z"),
       totalSeats,
       availableSeats,

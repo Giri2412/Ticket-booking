@@ -23,27 +23,33 @@ async function main() {
     await prisma.event.createMany({
       data: [
         {
+          code: "EVT-101",
           title: "Indie Synth Night",
           description: "Live electronic sets with immersive stage lighting.",
           venue: "Echo Pavilion",
+          category: "concert",
           date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
           totalSeats: 120,
           availableSeats: 120,
           priceCents: 2500,
         },
         {
+          code: "EVT-201",
           title: "Fullstack Engineering Summit",
           description: "Hands-on talks on TypeScript, testing, and distributed systems.",
           venue: "Civic Tech Hall",
+          category: "conference",
           date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
           totalSeats: 200,
           availableSeats: 200,
           priceCents: 4900,
         },
         {
+          code: "EVT-301",
           title: "Acoustic Courtyard Sessions",
           description: "Intimate evening performances under open skies.",
           venue: "Botanical Amphitheater",
+          category: "theatre",
           date: new Date(Date.now() + 21 * 24 * 60 * 60 * 1000),
           totalSeats: 60,
           availableSeats: 60,

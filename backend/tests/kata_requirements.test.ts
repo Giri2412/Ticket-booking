@@ -236,9 +236,11 @@ describe("Incubyte Kata Requirements", () => {
 
       const startedEvent = await prisma.event.create({
         data: {
+          code: "START-01",
           title: "Started Show",
           description: "Already began",
           venue: "Main Stage",
+          category: "concert",
           date: new Date(Date.now() - 60_000),
           totalSeats: 20,
           availableSeats: 18,
