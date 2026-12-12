@@ -25,12 +25,12 @@
 - [x] Admin UI to add, update, delete events and add seats (`POST /api/events/:id/add-seats`)
 
 ## 3. Process, Git & AI Usage Policy
-- [x] Strict Red–Green–Refactor commit history on `feat/tdd-implementation` (37 passing backend tests across 7 files)
+- [x] Strict Red–Green–Refactor commit history on `feat/tdd-implementation` (40 passing backend tests across 7 files; SOLID Controller → Service → Prisma layering)
 - [x] Two empty lines + `Co-authored-by: Google Antigravity <antigravity@users.noreply.github.com>` on every commit
 - [x] Detailed `## My AI Usage` section in `README.md` covering tools, usage, and reflection
 - [x] Raw unedited AI session logs saved in `prompts/` (`antigravity-session-1.jsonl`, `antigravity-session-1.md`, `gemini-session-1.md`)
-- [x] Application screenshots added to `docs/screenshots/` and embedded in `README.md`
-- [x] `test-report.txt` updated with verified results (`7 test files, 37 tests passed`)
+- [x] Application screenshots added to `docs/screenshots/` (`events-dashboard.png`, `admin-dashboard.png`) and embedded in `README.md`
+- [x] `test-report.txt` updated with verified results (`7 test files, 40 tests passed`)
 - [x] Live deployment configured (`https://eventora-backend-352f.onrender.com` serving both React UI + Express API)
 
 ## 4. Candidate Action Before Final Submission

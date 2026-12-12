@@ -10,7 +10,11 @@ Full-stack **Event Ticket Booking System** built on branch `feat/tdd-implementat
 
 ## Application Screenshots
 
+### Events Discovery & Filters
 ![Eventora Box Office Events Dashboard](./docs/screenshots/events-dashboard.png)
+
+### Box Office Administration & Capacity Management
+![Eventora Box Office Admin Dashboard](./docs/screenshots/admin-dashboard.png)
 
 ## Core API Endpoints & Business Rules
 
