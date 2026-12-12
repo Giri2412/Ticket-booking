@@ -11,6 +11,9 @@ export function MyBookings({ bookings, onCancel }: MyBookingsProps) {
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null);
   const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [ticketBooking, setTicketBooking] = useState<BookingItem | null>(null);
+  const [statusFilter, setStatusFilter] = useState<
+    "ALL" | "CONFIRMED" | "CANCELLED"
+  >("ALL");
 
   async function handleCancel(id: number) {
     setCancellingId(id);
@@ -22,25 +25,56 @@ export function MyBookings({ bookings, onCancel }: MyBookingsProps) {
     }
   }
 
+  const confirmedBookings = bookings.filter((b) => b.status === "CONFIRMED");
+  const totalTickets = confirmedBookings.reduce((sum, b) => sum + b.seats, 0);
+  const totalSpendCents = confirmedBookings.reduce(
+    (sum, b) => sum + b.totalPriceCents,
+    0
+  );
+
+  const visibleBookings =
+    statusFilter === "ALL"
+      ? bookings
+      : bookings.filter((b) => b.status === statusFilter);
+
   return (
     <section className="space-y-5">
-      <div>
-        <h2 className="font-display text-2xl font-normal tracking-tight text-[#111827]">
-          My Bookings
-        </h2>
-        <p className="mt-1 text-sm text-[#4b5565]">
-          View your digital ticket passes or cancel bookings before the event
-          starts
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="font-display text-2xl font-normal tracking-tight text-[#111827]">
+            My Bookings
+          </h2>
+          <p className="mt-1 text-sm text-[#4b5565] tabular-nums">
+            {confirmedBookings.length} confirmed reservation(s) · {totalTickets}{" "}
+            active ticket(s) · {formatCurrency(totalSpendCents)} total
+          </p>
+        </div>
+
+        <div className="inline-flex rounded-lg border border-[#111827]/10 bg-[#eceff4] p-1 text-xs">
+          {(["ALL", "CONFIRMED", "CANCELLED"] as const).map((status) => (
+            <button
+              key={status}
+              type="button"
+              onClick={() => setStatusFilter(status)}
+              className={`rounded-md px-3 py-1 font-medium transition-colors duration-150 ${
+                statusFilter === status
+                  ? "bg-[#ffffff] text-[#111827] shadow-[0_1px_2px_rgba(17,24,39,0.08)]"
+                  : "text-[#4b5565] hover:text-[#111827]"
+              }`}
+            >
+              {status}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {bookings.length === 0 ? (
+      {visibleBookings.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[#111827]/15 bg-[#ffffff] p-10 text-center text-sm text-[#4b5565]">
-          You have not booked any tickets yet
+          No bookings match the selected filter
         </div>
       ) : (
         <div className="space-y-3">
-          {bookings.map((booking) => {
+          {visibleBookings.map((booking) => {
             const isConfirmed = booking.status === "CONFIRMED";
             const eventStarted =
               new Date(booking.event.date).getTime() <= Date.now();

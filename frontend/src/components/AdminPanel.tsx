@@ -158,6 +158,43 @@ export function AdminPanel({
       ? allBookings
       : allBookings.filter((b) => b.status === bookingFilter);
 
+  function exportBookingsCsv() {
+    const escapeCsv = (val: unknown) => {
+      const s = String(val ?? "");
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const header = [
+      "Reference",
+      "EventCode",
+      "EventTitle",
+      "UserEmail",
+      "Tickets",
+      "TotalUSD",
+      "Status",
+      "BookedAt",
+    ];
+    const rows = filteredBookings.map((b) => [
+      b.referenceCode || `TKT-${String(b.id).padStart(6, "0")}`,
+      b.event.code,
+      b.event.title,
+      b.user?.email ?? `User #${b.userId}`,
+      b.seats,
+      (b.totalPriceCents / 100).toFixed(2),
+      b.status,
+      b.createdAt,
+    ]);
+    const csv = [header, ...rows]
+      .map((row) => row.map(escapeCsv).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `eventora-bookings-${bookingFilter.toLowerCase()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <section className="space-y-8">
       <div>
@@ -495,7 +532,16 @@ export function AdminPanel({
           <h3 className="text-base font-semibold text-[#111827]">
             All System Bookings ({filteredBookings.length})
           </h3>
-          <div className="inline-flex rounded-lg border border-[#111827]/10 bg-[#eceff4] p-1 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={filteredBookings.length === 0}
+              onClick={exportBookingsCsv}
+              className="rounded-lg border border-[#111827]/15 bg-[#f5f7fa] px-3 py-1.5 text-xs font-medium text-[#111827] hover:bg-[#eceff4] disabled:opacity-40"
+            >
+              Export CSV
+            </button>
+            <div className="inline-flex rounded-lg border border-[#111827]/10 bg-[#eceff4] p-1 text-xs">
             {(["ALL", "CONFIRMED", "CANCELLED"] as const).map((status) => (
               <button
                 key={status}
@@ -510,6 +556,7 @@ export function AdminPanel({
                 {status}
               </button>
             ))}
+          </div>
           </div>
         </div>
         <div className="mt-3 divide-y divide-[#111827]/10">
