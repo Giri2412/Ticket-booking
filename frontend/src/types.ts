@@ -19,8 +19,16 @@ export interface EventItem {
   createdAt: string;
 }
 
+export interface EventPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface BookingItem {
   id: number;
+  referenceCode?: string;
   userId: number;
   eventId: number;
   seats: number;
@@ -29,4 +37,13 @@ export interface BookingItem {
   createdAt: string;
   event: EventItem;
   user?: User;
+}
+
+export interface BookingStats {
+  totalEvents: number;
+  totalBookings: number;
+  confirmedBookings: number;
+  cancelledBookings: number;
+  seatsSold: number;
+  totalRevenueCents: number;
 }

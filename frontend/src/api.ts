@@ -1,4 +1,10 @@
-import type { BookingItem, EventItem, User } from "./types";
+import type {
+  BookingItem,
+  BookingStats,
+  EventItem,
+  EventPagination,
+  User,
+} from "./types";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
 
@@ -43,9 +49,23 @@ export const api = {
   me(token: string) {
     return request<{ user: User }>("/api/auth/me", {}, token);
   },
-  listEvents(query?: string) {
-    const qs = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
-    return request<{ events: EventItem[] }>(`/api/events${qs}`);
+  listEvents(params?: {
+    q?: string;
+    availableOnly?: boolean;
+    sort?: "date_asc" | "price_asc" | "price_desc";
+    page?: number;
+    limit?: number;
+  }) {
+    const searchParams = new URLSearchParams();
+    if (params?.q?.trim()) searchParams.set("q", params.q.trim());
+    if (params?.availableOnly) searchParams.set("availableOnly", "true");
+    if (params?.sort) searchParams.set("sort", params.sort);
+    if (params?.page) searchParams.set("page", String(params.page));
+    if (params?.limit) searchParams.set("limit", String(params.limit));
+    const qs = searchParams.toString();
+    return request<{ events: EventItem[]; pagination: EventPagination }>(
+      `/api/events${qs ? `?${qs}` : ""}`
+    );
   },
   createEvent(
     token: string,
@@ -94,6 +114,9 @@ export const api = {
   },
   myBookings(token: string) {
     return request<{ bookings: BookingItem[] }>("/api/bookings/me", {}, token);
+  },
+  bookingStats(token: string) {
+    return request<{ stats: BookingStats }>("/api/bookings/stats", {}, token);
   },
   allBookings(token: string) {
     return request<{ bookings: BookingItem[] }>("/api/bookings", {}, token);

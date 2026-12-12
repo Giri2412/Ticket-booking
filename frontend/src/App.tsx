@@ -2,9 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { AdminPanel } from "./components/AdminPanel";
 import { AuthPanel } from "./components/AuthPanel";
-import { EventList } from "./components/EventList";
+import { EventList, type EventSort } from "./components/EventList";
 import { MyBookings } from "./components/MyBookings";
-import type { BookingItem, EventItem, User } from "./types";
+import type {
+  BookingItem,
+  BookingStats,
+  EventItem,
+  EventPagination,
+  User,
+} from "./types";
 
 const TOKEN_STORAGE_KEY = "ticket_booking_token";
 
@@ -17,47 +23,71 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [tab, setTab] = useState<Tab>("events");
   const [search, setSearch] = useState("");
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [sort, setSort] = useState<EventSort>("date_asc");
+  const [page, setPage] = useState(1);
+
   const [events, setEvents] = useState<EventItem[]>([]);
+  const [pagination, setPagination] = useState<EventPagination>({
+    page: 1,
+    limit: 12,
+    total: 0,
+    totalPages: 1,
+  });
   const [myBookings, setMyBookings] = useState<BookingItem[]>([]);
   const [allBookings, setAllBookings] = useState<BookingItem[]>([]);
+  const [stats, setStats] = useState<BookingStats | null>(null);
   const [notice, setNotice] = useState<{
     kind: "success" | "error";
     text: string;
   } | null>(null);
 
-  const loadEvents = useCallback(async (q: string) => {
-    const res = await api.listEvents(q);
+  const loadEvents = useCallback(async () => {
+    const res = await api.listEvents({
+      q: search,
+      availableOnly,
+      sort,
+      page,
+      limit: 12,
+    });
     setEvents(res.events);
-  }, []);
+    setPagination(res.pagination);
+  }, [search, availableOnly, sort, page]);
 
   const loadUserWorkspace = useCallback(
     async (activeToken: string, activeUser: User) => {
       const mine = await api.myBookings(activeToken);
       setMyBookings(mine.bookings);
       if (activeUser.role === "ADMIN") {
-        const all = await api.allBookings(activeToken);
+        const [all, statsRes] = await Promise.all([
+          api.allBookings(activeToken),
+          api.bookingStats(activeToken),
+        ]);
         setAllBookings(all.bookings);
+        setStats(statsRes.stats);
       } else {
         setAllBookings([]);
+        setStats(null);
       }
     },
     []
   );
 
   useEffect(() => {
-    loadEvents(search).catch((err) =>
+    loadEvents().catch((err) =>
       setNotice({
         kind: "error",
         text: err instanceof Error ? err.message : "Failed to load events",
       })
     );
-  }, [loadEvents, search]);
+  }, [loadEvents]);
 
   useEffect(() => {
     if (!token) {
       setUser(null);
       setMyBookings([]);
       setAllBookings([]);
+      setStats(null);
       return;
     }
 
@@ -91,24 +121,20 @@ export function App() {
 
   async function handleBook(eventId: number, seats: number) {
     if (!token || !user) return;
-    try {
-      await api.createBooking(token, { eventId, seats });
-      await Promise.all([loadEvents(search), loadUserWorkspace(token, user)]);
-      setNotice({ kind: "success", text: `Booked ${seats} ticket(s)!` });
-    } catch (err) {
-      setNotice({
-        kind: "error",
-        text: err instanceof Error ? err.message : "Booking failed",
-      });
-    }
+    await api.createBooking(token, { eventId, seats });
+    await Promise.all([loadEvents(), loadUserWorkspace(token, user)]);
+    setNotice({ kind: "success", text: `Booked ${seats} ticket(s)!` });
   }
 
   async function handleCancelBooking(bookingId: number) {
     if (!token || !user) return;
     try {
       await api.cancelBooking(token, bookingId);
-      await Promise.all([loadEvents(search), loadUserWorkspace(token, user)]);
-      setNotice({ kind: "success", text: "Booking cancelled and seats restored." });
+      await Promise.all([loadEvents(), loadUserWorkspace(token, user)]);
+      setNotice({
+        kind: "success",
+        text: "Booking cancelled and seats restored.",
+      });
     } catch (err) {
       setNotice({
         kind: "error",
@@ -125,10 +151,10 @@ export function App() {
     totalSeats: number;
     priceCents: number;
   }) {
-    if (!token) return;
+    if (!token || !user) return;
     try {
       await api.createEvent(token, payload);
-      await loadEvents(search);
+      await Promise.all([loadEvents(), loadUserWorkspace(token, user)]);
       setNotice({ kind: "success", text: "Event published." });
     } catch (err) {
       setNotice({
@@ -138,11 +164,35 @@ export function App() {
     }
   }
 
+  async function handleUpdateEvent(
+    id: number,
+    payload: {
+      title: string;
+      description: string;
+      venue: string;
+      date: string;
+      totalSeats: number;
+      priceCents: number;
+    }
+  ) {
+    if (!token || !user) return;
+    try {
+      await api.updateEvent(token, id, payload);
+      await Promise.all([loadEvents(), loadUserWorkspace(token, user)]);
+      setNotice({ kind: "success", text: "Event updated." });
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Could not update event",
+      });
+    }
+  }
+
   async function handleDeleteEvent(id: number) {
-    if (!token) return;
+    if (!token || !user) return;
     try {
       await api.deleteEvent(token, id);
-      await loadEvents(search);
+      await Promise.all([loadEvents(), loadUserWorkspace(token, user)]);
       setNotice({ kind: "success", text: "Event deleted." });
     } catch (err) {
       setNotice({
@@ -154,7 +204,7 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="border-b border-slate-800 bg-slate-900/70">
+      <header className="border-b border-slate-800 bg-slate-900/70 print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div>
             <h1 className="text-lg font-bold tracking-tight text-white">
@@ -231,7 +281,7 @@ export function App() {
         {notice && (
           <div
             role="status"
-            className={`flex items-center justify-between rounded-lg border px-4 py-3 text-sm ${
+            className={`flex items-center justify-between rounded-lg border px-4 py-3 text-sm print:hidden ${
               notice.kind === "success"
                 ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
                 : "border-rose-500/40 bg-rose-500/10 text-rose-300"
@@ -253,8 +303,23 @@ export function App() {
         {tab === "events" && (
           <EventList
             events={events}
+            pagination={pagination}
             search={search}
-            onSearchChange={setSearch}
+            availableOnly={availableOnly}
+            sort={sort}
+            onSearchChange={(val) => {
+              setSearch(val);
+              setPage(1);
+            }}
+            onAvailableOnlyChange={(val) => {
+              setAvailableOnly(val);
+              setPage(1);
+            }}
+            onSortChange={(val) => {
+              setSort(val);
+              setPage(1);
+            }}
+            onPageChange={setPage}
             isAuthenticated={Boolean(user)}
             onBook={handleBook}
           />
@@ -268,7 +333,9 @@ export function App() {
           <AdminPanel
             events={events}
             allBookings={allBookings}
+            stats={stats}
             onCreateEvent={handleCreateEvent}
+            onUpdateEvent={handleUpdateEvent}
             onDeleteEvent={handleDeleteEvent}
           />
         )}
