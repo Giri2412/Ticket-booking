@@ -1,7 +1,6 @@
-import { execSync } from "node:child_process";
 import bcrypt from "bcryptjs";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { prisma } from "../src/lib/prisma";
 import { signToken } from "../src/middleware/auth";
@@ -38,13 +37,6 @@ async function createEvent(overrides?: Partial<{ totalSeats: number; availableSe
 }
 
 describe("Bookings API", () => {
-  beforeAll(() => {
-    execSync("npx prisma migrate deploy", {
-      stdio: "inherit",
-      env: { ...process.env },
-    });
-  });
-
   beforeEach(async () => {
     await prisma.booking.deleteMany();
     await prisma.event.deleteMany();

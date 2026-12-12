@@ -27,26 +27,27 @@ bookingsRouter.post(
     }
 
     const booking = await prisma.$transaction(async (tx) => {
-      const event = await tx.event.findUnique({ where: { id: eventId } });
-      if (!event) {
-        throw new HttpError(404, "Event not found");
-      }
-
-      if (event.date.getTime() <= Date.now()) {
-        throw new HttpError(409, "Cannot book tickets for a past event");
-      }
-
+      const now = new Date();
       const updated = await tx.event.updateMany({
         where: {
           id: eventId,
           availableSeats: { gte: seats },
+          date: { gt: now },
         },
         data: {
           availableSeats: { decrement: seats },
         },
       });
 
+      const event = await tx.event.findUnique({ where: { id: eventId } });
+      if (!event) {
+        throw new HttpError(404, "Event not found");
+      }
+
       if (updated.count === 0) {
+        if (event.date.getTime() <= now.getTime()) {
+          throw new HttpError(409, "Cannot book tickets for a past event");
+        }
         throw new HttpError(409, "Not enough available seats");
       }
 

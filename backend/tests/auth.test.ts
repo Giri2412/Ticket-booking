@@ -1,19 +1,11 @@
-import { execSync } from "node:child_process";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { prisma } from "../src/lib/prisma";
 
 const app = createApp();
 
 describe("Auth API", () => {
-  beforeAll(() => {
-    execSync("npx prisma migrate deploy", {
-      stdio: "inherit",
-      env: { ...process.env },
-    });
-  });
-
   beforeEach(async () => {
     await prisma.booking.deleteMany();
     await prisma.event.deleteMany();
