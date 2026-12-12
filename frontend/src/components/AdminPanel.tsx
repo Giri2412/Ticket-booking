@@ -128,56 +128,56 @@ export function AdminPanel({
   return (
     <section className="space-y-8">
       <div>
-        <h2 className="font-display text-2xl font-normal tracking-tight text-[#1f1b16]">
+        <h2 className="font-display text-2xl font-normal tracking-tight text-[#111827]">
           Box Office Administration
         </h2>
-        <p className="mt-1 text-sm text-[#5e554a]">
+        <p className="mt-1 text-sm text-[#4b5565]">
           Track confirmed revenue, manage event capacity, and audit reservations
         </p>
       </div>
 
       {stats && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-5 shadow-[0_1px_2px_rgba(31,27,22,0.04)]">
-            <p className="text-xs font-medium text-[#7b7266]">
+          <div className="rounded-xl border border-[#111827]/10 bg-[#ffffff] p-5 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
+            <p className="text-xs font-medium text-[#6b7487]">
               Confirmed Revenue
             </p>
-            <p className="mt-2 text-2xl font-medium text-[#b84a27] tabular-nums">
+            <p className="mt-2 text-2xl font-medium text-[#1d4ed8] tabular-nums">
               {formatCurrency(stats.totalRevenueCents)}
             </p>
           </div>
-          <div className="rounded-xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-5 shadow-[0_1px_2px_rgba(31,27,22,0.04)]">
-            <p className="text-xs font-medium text-[#7b7266]">Seats Sold</p>
-            <p className="mt-2 text-2xl font-medium text-[#1f1b16] tabular-nums">
+          <div className="rounded-xl border border-[#111827]/10 bg-[#ffffff] p-5 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
+            <p className="text-xs font-medium text-[#6b7487]">Seats Sold</p>
+            <p className="mt-2 text-2xl font-medium text-[#111827] tabular-nums">
               {stats.seatsSold}
             </p>
           </div>
-          <div className="rounded-xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-5 shadow-[0_1px_2px_rgba(31,27,22,0.04)]">
-            <p className="text-xs font-medium text-[#7b7266]">
+          <div className="rounded-xl border border-[#111827]/10 bg-[#ffffff] p-5 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
+            <p className="text-xs font-medium text-[#6b7487]">
               Confirmed Bookings
             </p>
-            <p className="mt-2 text-2xl font-medium text-[#1f1b16] tabular-nums">
+            <p className="mt-2 text-2xl font-medium text-[#111827] tabular-nums">
               {stats.confirmedBookings}{" "}
-              <span className="text-xs font-normal text-[#7b7266]">
+              <span className="text-xs font-normal text-[#6b7487]">
                 / {stats.totalBookings} total
               </span>
             </p>
           </div>
-          <div className="rounded-xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-5 shadow-[0_1px_2px_rgba(31,27,22,0.04)]">
-            <p className="text-xs font-medium text-[#7b7266]">Active Events</p>
-            <p className="mt-2 text-2xl font-medium text-[#1f1b16] tabular-nums">
+          <div className="rounded-xl border border-[#111827]/10 bg-[#ffffff] p-5 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
+            <p className="text-xs font-medium text-[#6b7487]">Active Events</p>
+            <p className="mt-2 text-2xl font-medium text-[#111827] tabular-nums">
               {stats.totalEvents}
             </p>
           </div>
         </div>
       )}
 
-      <div className="rounded-xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-6 shadow-[0_1px_2px_rgba(31,27,22,0.04)]">
-        <h3 className="text-base font-semibold text-[#1f1b16]">
+      <div className="rounded-xl border border-[#111827]/10 bg-[#ffffff] p-6 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
+        <h3 className="text-base font-semibold text-[#111827]">
           Create New Event
         </h3>
         <form onSubmit={handleSubmit} className="mt-4 grid gap-4 sm:grid-cols-2">
-          <label className="block text-xs font-medium text-[#5e554a]">
+          <label className="block text-xs font-medium text-[#4b5565]">
             Title
             <input
               type="text"
@@ -185,10 +185,10 @@ export function AdminPanel({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Summer Jazz Festival"
-              className="mt-1.5 w-full rounded-lg border border-[#1f1b16]/15 bg-[#f7f4ee] px-3 py-2 text-sm text-[#1f1b16]"
+              className="mt-1.5 w-full rounded-lg border border-[#111827]/15 bg-[#f5f7fa] px-3 py-2 text-sm text-[#111827]"
             />
           </label>
-          <label className="block text-xs font-medium text-[#5e554a]">
+          <label className="block text-xs font-medium text-[#4b5565]">
             Venue
             <input
               type="text"
@@ -196,31 +196,31 @@ export function AdminPanel({
               value={venue}
               onChange={(e) => setVenue(e.target.value)}
               placeholder="Harbor Amphitheater"
-              className="mt-1.5 w-full rounded-lg border border-[#1f1b16]/15 bg-[#f7f4ee] px-3 py-2 text-sm text-[#1f1b16]"
+              className="mt-1.5 w-full rounded-lg border border-[#111827]/15 bg-[#f5f7fa] px-3 py-2 text-sm text-[#111827]"
             />
           </label>
-          <label className="block text-xs font-medium text-[#5e554a] sm:col-span-2">
+          <label className="block text-xs font-medium text-[#4b5565] sm:col-span-2">
             Description
             <input
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Short summary of the event"
-              className="mt-1.5 w-full rounded-lg border border-[#1f1b16]/15 bg-[#f7f4ee] px-3 py-2 text-sm text-[#1f1b16]"
+              className="mt-1.5 w-full rounded-lg border border-[#111827]/15 bg-[#f5f7fa] px-3 py-2 text-sm text-[#111827]"
             />
           </label>
-          <label className="block text-xs font-medium text-[#5e554a]">
+          <label className="block text-xs font-medium text-[#4b5565]">
             Date & Time
             <input
               type="datetime-local"
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-[#1f1b16]/15 bg-[#f7f4ee] px-3 py-2 text-sm text-[#1f1b16]"
+              className="mt-1.5 w-full rounded-lg border border-[#111827]/15 bg-[#f5f7fa] px-3 py-2 text-sm text-[#111827]"
             />
           </label>
           <div className="grid grid-cols-2 gap-3">
-            <label className="block text-xs font-medium text-[#5e554a]">
+            <label className="block text-xs font-medium text-[#4b5565]">
               Total Seats
               <input
                 type="number"
@@ -228,10 +228,10 @@ export function AdminPanel({
                 required
                 value={totalSeats}
                 onChange={(e) => setTotalSeats(Number(e.target.value) || 1)}
-                className="mt-1.5 w-full rounded-lg border border-[#1f1b16]/15 bg-[#f7f4ee] px-3 py-2 text-sm text-[#1f1b16]"
+                className="mt-1.5 w-full rounded-lg border border-[#111827]/15 bg-[#f5f7fa] px-3 py-2 text-sm text-[#111827]"
               />
             </label>
-            <label className="block text-xs font-medium text-[#5e554a]">
+            <label className="block text-xs font-medium text-[#4b5565]">
               Ticket Price (USD)
               <input
                 type="number"
@@ -240,7 +240,7 @@ export function AdminPanel({
                 required
                 value={priceDollars}
                 onChange={(e) => setPriceDollars(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[#1f1b16]/15 bg-[#f7f4ee] px-3 py-2 text-sm text-[#1f1b16]"
+                className="mt-1.5 w-full rounded-lg border border-[#111827]/15 bg-[#f5f7fa] px-3 py-2 text-sm text-[#111827]"
               />
             </label>
           </div>
@@ -248,7 +248,7 @@ export function AdminPanel({
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-lg bg-[#1f1b16] px-4 py-2 text-sm font-medium text-[#fdfbf7] hover:bg-[#352f28] disabled:opacity-50"
+              className="rounded-lg bg-[#111827] px-4 py-2 text-sm font-medium text-[#ffffff] hover:bg-[#1f2937] disabled:opacity-50"
             >
               {submitting ? "Creating..." : "Publish Event"}
             </button>
@@ -256,15 +256,15 @@ export function AdminPanel({
         </form>
       </div>
 
-      <div className="rounded-xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-6 shadow-[0_1px_2px_rgba(31,27,22,0.04)]">
-        <h3 className="text-base font-semibold text-[#1f1b16]">Manage Events</h3>
-        <div className="mt-3 divide-y divide-[#1f1b16]/10">
+      <div className="rounded-xl border border-[#111827]/10 bg-[#ffffff] p-6 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
+        <h3 className="text-base font-semibold text-[#111827]">Manage Events</h3>
+        <div className="mt-3 divide-y divide-[#111827]/10">
           {events.map((ev) => (
             <div key={ev.id} className="py-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="font-medium text-[#1f1b16]">{ev.title}</p>
-                  <p className="text-xs text-[#5e554a] tabular-nums">
+                  <p className="font-medium text-[#111827]">{ev.title}</p>
+                  <p className="text-xs text-[#4b5565] tabular-nums">
                     {ev.venue} · {ev.availableSeats}/{ev.totalSeats} seats left
                     · {formatCurrency(ev.priceCents)}
                   </p>
@@ -273,14 +273,14 @@ export function AdminPanel({
                   <button
                     type="button"
                     onClick={() => startEdit(ev)}
-                    className="rounded-lg border border-[#1f1b16]/15 bg-[#f7f4ee] px-3 py-1.5 text-xs font-medium text-[#1f1b16] hover:bg-[#efe9df]"
+                    className="rounded-lg border border-[#111827]/15 bg-[#f5f7fa] px-3 py-1.5 text-xs font-medium text-[#111827] hover:bg-[#eceff4]"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => onDeleteEvent(ev.id)}
-                    className="rounded-lg border border-[#b91c1c]/30 bg-[#fbeeed]/60 px-3 py-1.5 text-xs font-medium text-[#b91c1c] hover:bg-[#fbeeed]"
+                    className="rounded-lg border border-[#dc2626]/30 bg-[#fef2f2]/60 px-3 py-1.5 text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2]"
                   >
                     Delete
                   </button>
@@ -290,49 +290,49 @@ export function AdminPanel({
               {editingId === ev.id && (
                 <form
                   onSubmit={handleSaveEdit}
-                  className="mt-4 grid gap-3 rounded-lg border border-[#1f1b16]/12 bg-[#f7f4ee] p-4 sm:grid-cols-2"
+                  className="mt-4 grid gap-3 rounded-lg border border-[#111827]/12 bg-[#f5f7fa] p-4 sm:grid-cols-2"
                 >
-                  <label className="block text-xs font-medium text-[#5e554a]">
+                  <label className="block text-xs font-medium text-[#4b5565]">
                     Title
                     <input
                       type="text"
                       required
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#1f1b16]/15 bg-[#fdfbf7] px-3 py-1.5 text-sm text-[#1f1b16]"
+                      className="mt-1 w-full rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-1.5 text-sm text-[#111827]"
                     />
                   </label>
-                  <label className="block text-xs font-medium text-[#5e554a]">
+                  <label className="block text-xs font-medium text-[#4b5565]">
                     Venue
                     <input
                       type="text"
                       required
                       value={editVenue}
                       onChange={(e) => setEditVenue(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#1f1b16]/15 bg-[#fdfbf7] px-3 py-1.5 text-sm text-[#1f1b16]"
+                      className="mt-1 w-full rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-1.5 text-sm text-[#111827]"
                     />
                   </label>
-                  <label className="block text-xs font-medium text-[#5e554a] sm:col-span-2">
+                  <label className="block text-xs font-medium text-[#4b5565] sm:col-span-2">
                     Description
                     <input
                       type="text"
                       value={editDescription}
                       onChange={(e) => setEditDescription(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#1f1b16]/15 bg-[#fdfbf7] px-3 py-1.5 text-sm text-[#1f1b16]"
+                      className="mt-1 w-full rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-1.5 text-sm text-[#111827]"
                     />
                   </label>
-                  <label className="block text-xs font-medium text-[#5e554a]">
+                  <label className="block text-xs font-medium text-[#4b5565]">
                     Date & Time
                     <input
                       type="datetime-local"
                       required
                       value={editDate}
                       onChange={(e) => setEditDate(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#1f1b16]/15 bg-[#fdfbf7] px-3 py-1.5 text-sm text-[#1f1b16]"
+                      className="mt-1 w-full rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-1.5 text-sm text-[#111827]"
                     />
                   </label>
                   <div className="grid grid-cols-2 gap-3">
-                    <label className="block text-xs font-medium text-[#5e554a]">
+                    <label className="block text-xs font-medium text-[#4b5565]">
                       Total Seats
                       <input
                         type="number"
@@ -342,10 +342,10 @@ export function AdminPanel({
                         onChange={(e) =>
                           setEditTotalSeats(Number(e.target.value) || 1)
                         }
-                        className="mt-1 w-full rounded-lg border border-[#1f1b16]/15 bg-[#fdfbf7] px-3 py-1.5 text-sm text-[#1f1b16]"
+                        className="mt-1 w-full rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-1.5 text-sm text-[#111827]"
                       />
                     </label>
-                    <label className="block text-xs font-medium text-[#5e554a]">
+                    <label className="block text-xs font-medium text-[#4b5565]">
                       Price (USD)
                       <input
                         type="number"
@@ -354,7 +354,7 @@ export function AdminPanel({
                         required
                         value={editPriceDollars}
                         onChange={(e) => setEditPriceDollars(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-[#1f1b16]/15 bg-[#fdfbf7] px-3 py-1.5 text-sm text-[#1f1b16]"
+                        className="mt-1 w-full rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-1.5 text-sm text-[#111827]"
                       />
                     </label>
                   </div>
@@ -362,14 +362,14 @@ export function AdminPanel({
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
-                      className="rounded-lg border border-[#1f1b16]/15 bg-[#fdfbf7] px-3 py-1.5 text-xs font-medium text-[#5e554a]"
+                      className="rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-1.5 text-xs font-medium text-[#4b5565]"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={savingEdit}
-                      className="rounded-lg bg-[#b84a27] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#9f3e1f]"
+                      className="rounded-lg bg-[#1d4ed8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1e40af]"
                     >
                       {savingEdit ? "Saving..." : "Save Changes"}
                     </button>
@@ -381,12 +381,12 @@ export function AdminPanel({
         </div>
       </div>
 
-      <div className="rounded-xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-6 shadow-[0_1px_2px_rgba(31,27,22,0.04)]">
+      <div className="rounded-xl border border-[#111827]/10 bg-[#ffffff] p-6 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-base font-semibold text-[#1f1b16]">
+          <h3 className="text-base font-semibold text-[#111827]">
             All System Bookings ({filteredBookings.length})
           </h3>
-          <div className="inline-flex rounded-lg border border-[#1f1b16]/10 bg-[#efe9df] p-1 text-xs">
+          <div className="inline-flex rounded-lg border border-[#111827]/10 bg-[#eceff4] p-1 text-xs">
             {(["ALL", "CONFIRMED", "CANCELLED"] as const).map((status) => (
               <button
                 key={status}
@@ -394,8 +394,8 @@ export function AdminPanel({
                 onClick={() => setBookingFilter(status)}
                 className={`rounded-md px-2.5 py-1 font-medium transition-colors duration-150 ${
                   bookingFilter === status
-                    ? "bg-[#fdfbf7] text-[#1f1b16] shadow-[0_1px_2px_rgba(31,27,22,0.08)]"
-                    : "text-[#5e554a] hover:text-[#1f1b16]"
+                    ? "bg-[#ffffff] text-[#111827] shadow-[0_1px_2px_rgba(17,24,39,0.08)]"
+                    : "text-[#4b5565] hover:text-[#111827]"
                 }`}
               >
                 {status}
@@ -403,20 +403,20 @@ export function AdminPanel({
             ))}
           </div>
         </div>
-        <div className="mt-3 divide-y divide-[#1f1b16]/10">
+        <div className="mt-3 divide-y divide-[#111827]/10">
           {filteredBookings.map((b) => (
             <div
               key={b.id}
-              className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs text-[#5e554a] tabular-nums"
+              className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs text-[#4b5565] tabular-nums"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[#7b7266]">
+                <span className="font-mono text-[#6b7487]">
                   {b.referenceCode || `TKT-${String(b.id).padStart(6, "0")}`}
                 </span>
-                <span className="font-semibold text-[#1f1b16]">
+                <span className="font-semibold text-[#111827]">
                   {b.event.title}
                 </span>
-                <span className="text-[#7b7266]">
+                <span className="text-[#6b7487]">
                   · {b.user?.email ?? `User #${b.userId}`}
                 </span>
               </div>
@@ -425,8 +425,8 @@ export function AdminPanel({
                 <span
                   className={
                     b.status === "CONFIRMED"
-                      ? "font-medium text-[#15803d]"
-                      : "font-medium text-[#7b7266]"
+                      ? "font-medium text-[#16a34a]"
+                      : "font-medium text-[#6b7487]"
                   }
                 >
                   {b.status}

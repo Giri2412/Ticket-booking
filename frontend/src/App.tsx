@@ -208,16 +208,16 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f4ee] text-[#1f1b16]">
-      <header className="border-b border-[#1f1b16]/10 bg-[#fdfbf7] print:hidden">
+    <div className="min-h-screen bg-[#f5f7fa] text-[#111827]">
+      <header className="border-b border-[#111827]/10 bg-[#ffffff] print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#b84a27]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#1d4ed8]" />
             <div>
-              <h1 className="font-display text-lg font-medium tracking-tight text-[#1f1b16]">
+              <h1 className="font-display text-lg font-medium tracking-tight text-[#111827]">
                 Eventora Box Office
               </h1>
-              <p className="text-xs text-[#7b7266]">
+              <p className="text-xs text-[#6b7487]">
                 Reserved seating and digital event passes
               </p>
             </div>
@@ -229,8 +229,8 @@ export function App() {
               onClick={() => setTab("events")}
               className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${
                 tab === "events"
-                  ? "bg-[#efe9df] text-[#1f1b16]"
-                  : "text-[#5e554a] hover:text-[#1f1b16]"
+                  ? "bg-[#eceff4] text-[#111827]"
+                  : "text-[#4b5565] hover:text-[#111827]"
               }`}
             >
               Events
@@ -242,8 +242,8 @@ export function App() {
                 onClick={() => setTab("bookings")}
                 className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 tabular-nums ${
                   tab === "bookings"
-                    ? "bg-[#efe9df] text-[#1f1b16]"
-                    : "text-[#5e554a] hover:text-[#1f1b16]"
+                    ? "bg-[#eceff4] text-[#111827]"
+                    : "text-[#4b5565] hover:text-[#111827]"
                 }`}
               >
                 My Bookings ({myBookings.length})
@@ -256,8 +256,8 @@ export function App() {
                 onClick={() => setTab("admin")}
                 className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${
                   tab === "admin"
-                    ? "bg-[#efe9df] text-[#1f1b16]"
-                    : "text-[#5e554a] hover:text-[#1f1b16]"
+                    ? "bg-[#eceff4] text-[#111827]"
+                    : "text-[#4b5565] hover:text-[#111827]"
                 }`}
               >
                 Admin
@@ -265,17 +265,17 @@ export function App() {
             )}
 
             {user && (
-              <div className="ml-2 flex items-center gap-3 border-l border-[#1f1b16]/10 pl-3 text-xs">
-                <span className="text-[#5e554a]">
+              <div className="ml-2 flex items-center gap-3 border-l border-[#111827]/10 pl-3 text-xs">
+                <span className="text-[#4b5565]">
                   {user.name}{" "}
-                  <span className="rounded bg-[#efe9df] px-1.5 py-0.5 font-mono text-[10px] text-[#b84a27]">
+                  <span className="rounded bg-[#eceff4] px-1.5 py-0.5 font-mono text-[10px] text-[#1d4ed8]">
                     {user.role}
                   </span>
                 </span>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="rounded-md border border-[#1f1b16]/15 bg-[#fdfbf7] px-2.5 py-1 font-medium text-[#5e554a] hover:text-[#1f1b16]"
+                  className="rounded-md border border-[#111827]/15 bg-[#ffffff] px-2.5 py-1 font-medium text-[#4b5565] hover:text-[#111827]"
                 >
                   Sign Out
                 </button>
@@ -291,8 +291,8 @@ export function App() {
             role="status"
             className={`flex items-center justify-between rounded-lg border px-4 py-3 text-sm print:hidden ${
               notice.kind === "success"
-                ? "border-[#15803d]/25 bg-[#eaf5ee] text-[#15803d]"
-                : "border-[#b91c1c]/25 bg-[#fbeeed] text-[#b91c1c]"
+                ? "border-[#16a34a]/25 bg-[#ecfdf5] text-[#16a34a]"
+                : "border-[#dc2626]/25 bg-[#fef2f2] text-[#dc2626]"
             }`}
           >
             <span>{notice.text}</span>
