@@ -1,21 +1,54 @@
 import express, { NextFunction, Request, Response } from "express";
 import cors from "cors";
+import { prisma } from "./lib/prisma";
+import { createRateLimiter, securityHeaders } from "./middleware/security";
 import { authRouter } from "./routes/auth";
 import { bookingsRouter } from "./routes/bookings";
 import { eventsRouter } from "./routes/events";
 import { HttpError } from "./utils/httpError";
 
-export function createApp() {
+export interface AppOptions {
+  authRateLimitMax?: number;
+  authRateLimitWindowMs?: number;
+}
+
+export function createApp(options: AppOptions = {}) {
   const app = express();
+  const allowedOrigin = process.env.CORS_ORIGIN?.trim();
 
-  app.use(cors());
-  app.use(express.json());
+  app.disable("x-powered-by");
+  app.use(securityHeaders);
+  app.use(
+    cors(
+      allowedOrigin
+        ? { origin: allowedOrigin.split(",").map((s) => s.trim()) }
+        : undefined
+    )
+  );
+  app.use(express.json({ limit: "100kb" }));
 
-  app.get("/api/health", (_req, res) => {
-    res.json({ status: "ok" });
+  app.get("/api/health", async (_req, res) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      res.status(200).json({
+        status: "ok",
+        database: "connected",
+        uptime: Math.floor(process.uptime()),
+      });
+    } catch {
+      res.status(503).json({
+        status: "error",
+        database: "disconnected",
+      });
+    }
   });
 
-  app.use("/api/auth", authRouter);
+  const authLimiter = createRateLimiter({
+    windowMs: options.authRateLimitWindowMs ?? 60_000,
+    max: options.authRateLimitMax ?? 60,
+  });
+
+  app.use("/api/auth", authLimiter, authRouter);
   app.use("/api/events", eventsRouter);
   app.use("/api/bookings", bookingsRouter);
 
