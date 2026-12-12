@@ -2,6 +2,9 @@ export type UserRole = "USER" | "ADMIN";
 
 export type EventCategory = "concert" | "conference" | "sports" | "theatre";
 
+export type PaymentMethod = "QR_UPI" | "UPI_ID" | "CARD";
+export type CardBrand = "VISA" | "RUPAY" | "MASTERCARD";
+
 export interface User {
   id: number;
   name: string;
@@ -30,6 +33,32 @@ export interface EventPagination {
   totalPages: number;
 }
 
+export interface PaymentIntent {
+  userId: number;
+  eventId: number;
+  tickets: number;
+  subtotalCents: number;
+  discountCents: number;
+  finalAmountCents: number;
+  couponCode: string | null;
+  paymentMethod: PaymentMethod;
+  paymentRef: string;
+  upiId?: string;
+  upiUri: string;
+  intentToken: string;
+}
+
+export interface CouponValidation {
+  coupon: {
+    code: string;
+    discountType: "PERCENT" | "FIXED";
+    value: number;
+  };
+  subtotalCents: number;
+  discountCents: number;
+  finalAmountCents: number;
+}
+
 export interface BookingItem {
   id: number;
   referenceCode?: string;
@@ -37,6 +66,13 @@ export interface BookingItem {
   eventId: number;
   seats: number;
   totalPriceCents: number;
+  discountCents?: number;
+  couponCode?: string | null;
+  paymentMethod?: string;
+  paymentBrand?: string | null;
+  paymentRef?: string | null;
+  paymentStatus?: string;
+  cardLast4?: string | null;
   status: "CONFIRMED" | "CANCELLED";
   createdAt: string;
   event: EventItem;

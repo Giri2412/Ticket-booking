@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { formatCurrency } from "../api";
 import type { EventItem, EventPagination } from "../types";
+import { PaymentModal } from "./PaymentModal";
 
 export type EventSort = "date_asc" | "price_asc" | "price_desc";
 
 interface EventListProps {
+  token: string | null;
+  loading: boolean;
   events: EventItem[];
   pagination: EventPagination;
   search: string;
@@ -26,10 +29,12 @@ interface EventListProps {
   onClearFilters: () => void;
   onPageChange: (page: number) => void;
   isAuthenticated: boolean;
-  onBook: (eventId: number, tickets: number) => Promise<void>;
+  onBooked: (tickets: number) => Promise<void>;
 }
 
 export function EventList({
+  token,
+  loading,
   events,
   pagination,
   search,
@@ -51,34 +56,9 @@ export function EventList({
   onClearFilters,
   onPageChange,
   isAuthenticated,
-  onBook,
+  onBooked,
 }: EventListProps) {
   const [checkoutEvent, setCheckoutEvent] = useState<EventItem | null>(null);
-  const [checkoutSeats, setCheckoutSeats] = useState(1);
-  const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  function openCheckout(event: EventItem) {
-    setCheckoutEvent(event);
-    setCheckoutSeats(1);
-    setCheckoutError(null);
-  }
-
-  async function handleConfirmBooking() {
-    if (!checkoutEvent) return;
-    setSubmitting(true);
-    setCheckoutError(null);
-    try {
-      await onBook(checkoutEvent.id, checkoutSeats);
-      setCheckoutEvent(null);
-    } catch (err) {
-      setCheckoutError(
-        err instanceof Error ? err.message : "Could not complete booking"
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   return (
     <section className="space-y-6">
@@ -89,8 +69,9 @@ export function EventList({
               Upcoming Events
             </h2>
             <p className="mt-1 text-sm text-[#4b5565] tabular-nums">
-              Showing {events.length} of {pagination.total} events with live
-              seat availability
+              {loading
+                ? "Loading upcoming events..."
+                : `Showing ${events.length} of ${pagination.total} events with live seat availability`}
             </p>
           </div>
 
@@ -200,7 +181,21 @@ export function EventList({
         </div>
       </div>
 
-      {events.length === 0 ? (
+      {loading ? (
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((idx) => (
+            <div
+              key={idx}
+              className="h-64 rounded-xl border border-[#111827]/10 bg-[#ffffff] p-6"
+            >
+              <div className="h-4 w-20 rounded bg-[#eceff4]" />
+              <div className="mt-4 h-5 w-48 rounded bg-[#eceff4]" />
+              <div className="mt-3 h-4 w-full rounded bg-[#f5f7fa]" />
+              <div className="mt-2 h-4 w-2/3 rounded bg-[#f5f7fa]" />
+            </div>
+          ))}
+        </div>
+      ) : events.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[#111827]/15 bg-[#ffffff] p-12 text-center text-sm text-[#4b5565]">
           No events match your current filters
         </div>
@@ -282,7 +277,7 @@ export function EventList({
                   <button
                     type="button"
                     disabled={disabled}
-                    onClick={() => openCheckout(event)}
+                    onClick={() => setCheckoutEvent(event)}
                     className="w-full rounded-lg bg-[#111827] px-4 py-2.5 text-sm font-medium text-[#ffffff] transition-colors duration-150 hover:bg-[#1f2937] disabled:cursor-not-allowed disabled:bg-[#eceff4] disabled:text-[#6b7487]"
                   >
                     {isPast
@@ -326,112 +321,16 @@ export function EventList({
         </div>
       )}
 
-      {checkoutEvent && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="checkout-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111827]/45 p-4"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-[#111827]/12 bg-[#ffffff] p-6 shadow-[0_12px_32px_rgba(17,24,39,0.16)]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-medium text-[#1d4ed8]">
-                  Review Reservation · {checkoutEvent.code}
-                </p>
-                <h3
-                  id="checkout-modal-title"
-                  className="mt-1 font-display text-xl text-[#111827]"
-                >
-                  {checkoutEvent.title}
-                </h3>
-                <p className="mt-0.5 text-xs text-[#4b5565]">
-                  {checkoutEvent.venue} ·{" "}
-                  {new Date(checkoutEvent.date).toLocaleString()}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCheckoutEvent(null)}
-                className="rounded-md px-2 py-1 text-xs font-medium text-[#4b5565] hover:bg-[#eceff4] hover:text-[#111827]"
-              >
-                Close
-              </button>
-            </div>
-
-            <div className="mt-5 space-y-4 rounded-xl border border-[#111827]/10 bg-[#f5f7fa] p-4">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-[#4b5565]">Number of tickets</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    aria-label="Decrease tickets"
-                    onClick={() =>
-                      setCheckoutSeats((s) => Math.max(1, s - 1))
-                    }
-                    className="h-8 w-8 rounded-md border border-[#111827]/15 bg-[#ffffff] text-[#111827] hover:bg-[#eceff4]"
-                  >
-                    -
-                  </button>
-                  <span className="w-8 text-center font-semibold text-[#111827] tabular-nums">
-                    {checkoutSeats}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Increase tickets"
-                    onClick={() =>
-                      setCheckoutSeats((s) =>
-                        Math.min(checkoutEvent.availableSeats, s + 1)
-                      )
-                    }
-                    className="h-8 w-8 rounded-md border border-[#111827]/15 bg-[#ffffff] text-[#111827] hover:bg-[#eceff4]"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex justify-between text-xs text-[#4b5565] tabular-nums">
-                <span>Price per ticket</span>
-                <span>{formatCurrency(checkoutEvent.priceCents)}</span>
-              </div>
-
-              <div className="flex justify-between border-t border-dashed border-[#111827]/15 pt-3 text-sm font-semibold text-[#111827] tabular-nums">
-                <span>Total due</span>
-                <span className="text-[#1d4ed8]">
-                  {formatCurrency(checkoutSeats * checkoutEvent.priceCents)}
-                </span>
-              </div>
-            </div>
-
-            {checkoutError && (
-              <p
-                className="mt-3 text-xs font-medium text-[#dc2626]"
-                role="alert"
-              >
-                {checkoutError}
-              </p>
-            )}
-
-            <div className="mt-5 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setCheckoutEvent(null)}
-                className="rounded-lg border border-[#111827]/15 bg-[#ffffff] px-4 py-2 text-sm font-medium text-[#4b5565] hover:text-[#111827]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={handleConfirmBooking}
-                className="rounded-lg bg-[#1d4ed8] px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-[#1e40af] disabled:opacity-50"
-              >
-                {submitting ? "Confirming..." : "Confirm Booking"}
-              </button>
-            </div>
-          </div>
-        </div>
+      {checkoutEvent && token && (
+        <PaymentModal
+          token={token}
+          event={checkoutEvent}
+          onClose={() => setCheckoutEvent(null)}
+          onSuccess={async (tickets) => {
+            await onBooked(tickets);
+            setCheckoutEvent(null);
+          }}
+        />
       )}
     </section>
   );

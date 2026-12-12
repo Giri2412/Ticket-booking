@@ -1,8 +1,11 @@
 import type {
   BookingItem,
   BookingStats,
+  CouponValidation,
   EventItem,
   EventPagination,
+  PaymentIntent,
+  PaymentMethod,
   User,
 } from "./types";
 
@@ -131,10 +134,50 @@ export const api = {
   deleteEvent(token: string, id: number) {
     return request<void>(`/api/events/${id}`, { method: "DELETE" }, token);
   },
-  bookEvent(token: string, eventId: number, tickets: number) {
+  validateCoupon(
+    token: string,
+    payload: { code: string; eventId: number; tickets: number }
+  ) {
+    return request<CouponValidation>(
+      "/api/coupons/validate",
+      { method: "POST", body: JSON.stringify(payload) },
+      token
+    );
+  },
+  createPaymentIntent(
+    token: string,
+    payload: {
+      eventId: number;
+      tickets: number;
+      paymentMethod: PaymentMethod;
+      couponCode?: string;
+      upiId?: string;
+    }
+  ) {
+    return request<{ intent: PaymentIntent }>(
+      "/api/payments/create-intent",
+      { method: "POST", body: JSON.stringify(payload) },
+      token
+    );
+  },
+  bookEvent(
+    token: string,
+    eventId: number,
+    payload: {
+      tickets: number;
+      intentToken?: string;
+      upiId?: string;
+      card?: {
+        holderName: string;
+        number: string;
+        expiry: string;
+        cvv: string;
+      };
+    }
+  ) {
     return request<{ booking: BookingItem }>(
       `/api/events/${eventId}/book`,
-      { method: "POST", body: JSON.stringify({ tickets }) },
+      { method: "POST", body: JSON.stringify(payload) },
       token
     );
   },

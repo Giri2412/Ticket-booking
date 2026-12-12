@@ -33,6 +33,7 @@ export function App() {
   const [page, setPage] = useState(1);
 
   const [events, setEvents] = useState<EventItem[]>([]);
+  const [loadingEvents, setLoadingEvents] = useState(true);
   const [pagination, setPagination] = useState<EventPagination>({
     page: 1,
     limit: 12,
@@ -48,35 +49,42 @@ export function App() {
   } | null>(null);
 
   const loadEvents = useCallback(async () => {
-    const minPrice =
-      minPriceDollars !== ""
-        ? Math.round(Number(minPriceDollars) * 100)
-        : undefined;
-    const maxPrice =
-      maxPriceDollars !== ""
-        ? Math.round(Number(maxPriceDollars) * 100)
-        : undefined;
+    setLoadingEvents(true);
+    try {
+      const minPrice =
+        minPriceDollars !== ""
+          ? Math.round(Number(minPriceDollars) * 100)
+          : undefined;
+      const maxPrice =
+        maxPriceDollars !== ""
+          ? Math.round(Number(maxPriceDollars) * 100)
+          : undefined;
 
-    const res = await api.searchEvents({
-      q: search,
-      category,
-      from: fromDate ? new Date(`${fromDate}T00:00:00`).toISOString() : undefined,
-      to: toDate ? new Date(`${toDate}T23:59:59`).toISOString() : undefined,
-      minPrice:
-        minPrice !== undefined && Number.isFinite(minPrice)
-          ? minPrice
+      const res = await api.searchEvents({
+        q: search,
+        category,
+        from: fromDate
+          ? new Date(`${fromDate}T00:00:00`).toISOString()
           : undefined,
-      maxPrice:
-        maxPrice !== undefined && Number.isFinite(maxPrice)
-          ? maxPrice
-          : undefined,
-      availableOnly,
-      sort,
-      page,
-      limit: 12,
-    });
-    setEvents(res.events);
-    setPagination(res.pagination);
+        to: toDate ? new Date(`${toDate}T23:59:59`).toISOString() : undefined,
+        minPrice:
+          minPrice !== undefined && Number.isFinite(minPrice)
+            ? minPrice
+            : undefined,
+        maxPrice:
+          maxPrice !== undefined && Number.isFinite(maxPrice)
+            ? maxPrice
+            : undefined,
+        availableOnly,
+        sort,
+        page,
+        limit: 12,
+      });
+      setEvents(res.events);
+      setPagination(res.pagination);
+    } finally {
+      setLoadingEvents(false);
+    }
   }, [
     search,
     category,
@@ -154,13 +162,12 @@ export function App() {
     setNotice({ kind: "success", text: "Signed out" });
   }
 
-  async function handleBook(eventId: number, tickets: number) {
+  async function handleBookingSuccess(tickets: number) {
     if (!token || !user) return;
-    await api.bookEvent(token, eventId, tickets);
     await Promise.all([loadEvents(), loadUserWorkspace(token, user)]);
     setNotice({
       kind: "success",
-      text: `Booked ${tickets} ${tickets === 1 ? "ticket" : "tickets"}`,
+      text: `Payment verified and booked ${tickets} ${tickets === 1 ? "ticket" : "tickets"}`,
     });
   }
 
@@ -363,6 +370,8 @@ export function App() {
 
         {tab === "events" && (
           <EventList
+            token={token}
+            loading={loadingEvents}
             events={events}
             pagination={pagination}
             search={search}
@@ -418,7 +427,7 @@ export function App() {
             }}
             onPageChange={setPage}
             isAuthenticated={Boolean(user)}
-            onBook={handleBook}
+            onBooked={handleBookingSuccess}
           />
         )}
 

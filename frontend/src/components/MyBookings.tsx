@@ -115,6 +115,12 @@ export function MyBookings({ bookings, onCancel }: MyBookingsProps) {
                     <span className="font-semibold text-[#111827]">
                       {formatCurrency(booking.totalPriceCents)}
                     </span>
+                    {booking.paymentBrand && (
+                      <span className="ml-2 rounded bg-[#eceff4] px-1.5 py-0.5 font-mono text-[10px] text-[#4b5565]">
+                        {booking.paymentBrand}
+                        {booking.cardLast4 ? ` •••• ${booking.cardLast4}` : ""}
+                      </span>
+                    )}
                   </p>
                 </div>
 
@@ -220,6 +226,20 @@ export function MyBookings({ bookings, onCancel }: MyBookingsProps) {
                     {formatCurrency(ticketBooking.totalPriceCents)}
                   </dd>
                 </div>
+                {ticketBooking.paymentBrand && (
+                  <div className="flex justify-between">
+                    <dt className="text-[#6b7487]">Payment</dt>
+                    <dd className="font-mono text-[#111827]">
+                      {ticketBooking.paymentBrand}
+                      {ticketBooking.cardLast4
+                        ? ` •••• ${ticketBooking.cardLast4}`
+                        : ""}
+                      {ticketBooking.paymentRef
+                        ? ` (${ticketBooking.paymentRef})`
+                        : ""}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <dt className="text-[#6b7487]">Status</dt>
                   <dd className="font-semibold text-[#16a34a]">
