@@ -23,6 +23,7 @@ interface EventListProps {
   onToDateChange: (value: string) => void;
   onAvailableOnlyChange: (value: boolean) => void;
   onSortChange: (value: EventSort) => void;
+  onClearFilters: () => void;
   onPageChange: (page: number) => void;
   isAuthenticated: boolean;
   onBook: (eventId: number, tickets: number) => Promise<void>;
@@ -47,6 +48,7 @@ export function EventList({
   onToDateChange,
   onAvailableOnlyChange,
   onSortChange,
+  onClearFilters,
   onPageChange,
   isAuthenticated,
   onBook,
@@ -180,6 +182,21 @@ export function EventList({
               className="w-20 rounded-md border border-[#111827]/15 bg-[#f5f7fa] px-2.5 py-1 text-xs text-[#111827]"
             />
           </label>
+          {(search ||
+            category ||
+            fromDate ||
+            toDate ||
+            minPriceDollars ||
+            maxPriceDollars ||
+            availableOnly) && (
+            <button
+              type="button"
+              onClick={onClearFilters}
+              className="ml-auto rounded-md border border-[#111827]/15 bg-[#f5f7fa] px-2.5 py-1 text-xs font-medium text-[#111827] hover:bg-[#eceff4]"
+            >
+              Clear filters
+            </button>
+          )}
         </div>
       </div>
 

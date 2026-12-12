@@ -405,6 +405,17 @@ export function App() {
               setSort(val);
               setPage(1);
             }}
+            onClearFilters={() => {
+              setSearch("");
+              setCategory("");
+              setFromDate("");
+              setToDate("");
+              setMinPriceDollars("");
+              setMaxPriceDollars("");
+              setAvailableOnly(false);
+              setSort("date_asc");
+              setPage(1);
+            }}
             onPageChange={setPage}
             isAuthenticated={Boolean(user)}
             onBook={handleBook}
