@@ -33,6 +33,19 @@ async function request<T>(
   return data as T;
 }
 
+export interface EventSearchParams {
+  q?: string;
+  category?: string;
+  from?: string;
+  to?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  availableOnly?: boolean;
+  sort?: "date_asc" | "price_asc" | "price_desc";
+  page?: number;
+  limit?: number;
+}
+
 export const api = {
   register(payload: { name: string; email: string; password: string }) {
     return request<{ user: User; token: string }>("/api/auth/register", {
@@ -49,30 +62,34 @@ export const api = {
   me(token: string) {
     return request<{ user: User }>("/api/auth/me", {}, token);
   },
-  listEvents(params?: {
-    q?: string;
-    availableOnly?: boolean;
-    sort?: "date_asc" | "price_asc" | "price_desc";
-    page?: number;
-    limit?: number;
-  }) {
+  searchEvents(params?: EventSearchParams) {
     const searchParams = new URLSearchParams();
     if (params?.q?.trim()) searchParams.set("q", params.q.trim());
+    if (params?.category?.trim())
+      searchParams.set("category", params.category.trim());
+    if (params?.from) searchParams.set("from", params.from);
+    if (params?.to) searchParams.set("to", params.to);
+    if (params?.minPrice !== undefined)
+      searchParams.set("minPrice", String(params.minPrice));
+    if (params?.maxPrice !== undefined)
+      searchParams.set("maxPrice", String(params.maxPrice));
     if (params?.availableOnly) searchParams.set("availableOnly", "true");
     if (params?.sort) searchParams.set("sort", params.sort);
     if (params?.page) searchParams.set("page", String(params.page));
     if (params?.limit) searchParams.set("limit", String(params.limit));
     const qs = searchParams.toString();
     return request<{ events: EventItem[]; pagination: EventPagination }>(
-      `/api/events${qs ? `?${qs}` : ""}`
+      `/api/events/search${qs ? `?${qs}` : ""}`
     );
   },
   createEvent(
     token: string,
     payload: {
+      code: string;
       title: string;
       description: string;
       venue: string;
+      category: string;
       date: string;
       totalSeats: number;
       priceCents: number;
@@ -88,9 +105,11 @@ export const api = {
     token: string,
     id: number,
     payload: Partial<{
+      code: string;
       title: string;
       description: string;
       venue: string;
+      category: string;
       date: string;
       totalSeats: number;
       priceCents: number;
@@ -102,13 +121,20 @@ export const api = {
       token
     );
   },
+  addSeats(token: string, id: number, seats: number) {
+    return request<{ event: EventItem }>(
+      `/api/events/${id}/add-seats`,
+      { method: "POST", body: JSON.stringify({ seats }) },
+      token
+    );
+  },
   deleteEvent(token: string, id: number) {
     return request<void>(`/api/events/${id}`, { method: "DELETE" }, token);
   },
-  createBooking(token: string, payload: { eventId: number; seats: number }) {
+  bookEvent(token: string, eventId: number, tickets: number) {
     return request<{ booking: BookingItem }>(
-      "/api/bookings",
-      { method: "POST", body: JSON.stringify(payload) },
+      `/api/events/${eventId}/book`,
+      { method: "POST", body: JSON.stringify({ tickets }) },
       token
     );
   },
@@ -124,7 +150,7 @@ export const api = {
   cancelBooking(token: string, id: number) {
     return request<{ booking: BookingItem }>(
       `/api/bookings/${id}/cancel`,
-      { method: "PATCH" },
+      { method: "POST" },
       token
     );
   },

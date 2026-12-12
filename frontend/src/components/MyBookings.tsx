@@ -29,7 +29,8 @@ export function MyBookings({ bookings, onCancel }: MyBookingsProps) {
           My Bookings
         </h2>
         <p className="mt-1 text-sm text-[#4b5565]">
-          View your digital ticket passes or cancel confirmed reservations
+          View your digital ticket passes or cancel bookings before the event
+          starts
         </p>
       </div>
 
@@ -41,6 +42,9 @@ export function MyBookings({ bookings, onCancel }: MyBookingsProps) {
         <div className="space-y-3">
           {bookings.map((booking) => {
             const isConfirmed = booking.status === "CONFIRMED";
+            const eventStarted =
+              new Date(booking.event.date).getTime() <= Date.now();
+            const canCancel = isConfirmed && !eventStarted;
             const refCode =
               booking.referenceCode ||
               `TKT-${String(booking.id).padStart(6, "0")}`;
@@ -69,11 +73,11 @@ export function MyBookings({ bookings, onCancel }: MyBookingsProps) {
                     </span>
                   </div>
                   <p className="text-xs text-[#4b5565] tabular-nums">
-                    {booking.event.venue} ·{" "}
+                    {booking.event.code} · {booking.event.venue} ·{" "}
                     {new Date(booking.event.date).toLocaleString()}
                   </p>
                   <p className="text-sm text-[#4b5565] tabular-nums">
-                    {booking.seats} seat{booking.seats > 1 ? "s" : ""} · Total{" "}
+                    {booking.seats} ticket{booking.seats > 1 ? "s" : ""} · Total{" "}
                     <span className="font-semibold text-[#111827]">
                       {formatCurrency(booking.totalPriceCents)}
                     </span>
@@ -90,35 +94,36 @@ export function MyBookings({ bookings, onCancel }: MyBookingsProps) {
                       View Ticket Pass
                     </button>
 
-                    {confirmCancelId === booking.id ? (
-                      <>
+                    {canCancel &&
+                      (confirmCancelId === booking.id ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={cancellingId === booking.id}
+                            onClick={() => handleCancel(booking.id)}
+                            className="rounded-lg bg-[#dc2626] px-3 py-2 text-xs font-medium text-white hover:bg-[#991b1b] disabled:opacity-50"
+                          >
+                            {cancellingId === booking.id
+                              ? "Cancelling..."
+                              : "Confirm Cancel"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmCancelId(null)}
+                            className="rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-2 text-xs font-medium text-[#4b5565]"
+                          >
+                            Keep
+                          </button>
+                        </>
+                      ) : (
                         <button
                           type="button"
-                          disabled={cancellingId === booking.id}
-                          onClick={() => handleCancel(booking.id)}
-                          className="rounded-lg bg-[#dc2626] px-3 py-2 text-xs font-medium text-white hover:bg-[#991b1b] disabled:opacity-50"
+                          onClick={() => setConfirmCancelId(booking.id)}
+                          className="rounded-lg border border-[#dc2626]/30 bg-[#fef2f2]/60 px-3.5 py-2 text-xs font-medium text-[#dc2626] transition-colors duration-150 hover:bg-[#fef2f2]"
                         >
-                          {cancellingId === booking.id
-                            ? "Cancelling..."
-                            : "Confirm Cancel"}
+                          Cancel
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmCancelId(null)}
-                          className="rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-2 text-xs font-medium text-[#4b5565]"
-                        >
-                          Keep
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmCancelId(booking.id)}
-                        className="rounded-lg border border-[#dc2626]/30 bg-[#fef2f2]/60 px-3.5 py-2 text-xs font-medium text-[#dc2626] transition-colors duration-150 hover:bg-[#fef2f2]"
-                      >
-                        Cancel Booking
-                      </button>
-                    )}
+                      ))}
                   </div>
                 )}
               </article>
@@ -139,7 +144,7 @@ export function MyBookings({ bookings, onCancel }: MyBookingsProps) {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-medium text-[#1d4ed8]">
-                    Admit Pass · Box Office
+                    Admit Pass · {ticketBooking.event.code}
                   </p>
                   <h3
                     id="ticket-pass-title"
@@ -172,7 +177,7 @@ export function MyBookings({ bookings, onCancel }: MyBookingsProps) {
                 <div className="flex justify-between">
                   <dt className="text-[#6b7487]">Admit</dt>
                   <dd className="font-medium text-[#111827]">
-                    {ticketBooking.seats} Seat(s)
+                    {ticketBooking.seats} Ticket(s)
                   </dd>
                 </div>
                 <div className="flex justify-between">

@@ -7,9 +7,11 @@ interface AdminPanelProps {
   allBookings: BookingItem[];
   stats: BookingStats | null;
   onCreateEvent: (payload: {
+    code: string;
     title: string;
     description: string;
     venue: string;
+    category: string;
     date: string;
     totalSeats: number;
     priceCents: number;
@@ -17,14 +19,17 @@ interface AdminPanelProps {
   onUpdateEvent: (
     id: number,
     payload: {
+      code: string;
       title: string;
       description: string;
       venue: string;
+      category: string;
       date: string;
       totalSeats: number;
       priceCents: number;
     }
   ) => Promise<void>;
+  onAddSeats: (id: number, seats: number) => Promise<void>;
   onDeleteEvent: (id: number) => Promise<void>;
 }
 
@@ -40,24 +45,34 @@ export function AdminPanel({
   stats,
   onCreateEvent,
   onUpdateEvent,
+  onAddSeats,
   onDeleteEvent,
 }: AdminPanelProps) {
+  const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [venue, setVenue] = useState("");
+  const [category, setCategory] = useState("concert");
   const [date, setDate] = useState("");
   const [totalSeats, setTotalSeats] = useState(50);
   const [priceDollars, setPriceDollars] = useState("25.00");
   const [submitting, setSubmitting] = useState(false);
 
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [editCode, setEditCode] = useState("");
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editVenue, setEditVenue] = useState("");
+  const [editCategory, setEditCategory] = useState("concert");
   const [editDate, setEditDate] = useState("");
   const [editTotalSeats, setEditTotalSeats] = useState(50);
   const [editPriceDollars, setEditPriceDollars] = useState("25.00");
   const [savingEdit, setSavingEdit] = useState(false);
+
+  const [seatAdditions, setSeatAdditions] = useState<Record<number, number>>(
+    {}
+  );
+  const [addingSeatsId, setAddingSeatsId] = useState<number | null>(null);
 
   const [bookingFilter, setBookingFilter] = useState<
     "ALL" | "CONFIRMED" | "CANCELLED"
@@ -69,16 +84,20 @@ export function AdminPanel({
     try {
       const priceCents = Math.round(Number(priceDollars) * 100);
       await onCreateEvent({
+        code,
         title,
         description,
         venue,
+        category,
         date: new Date(date).toISOString(),
         totalSeats,
         priceCents,
       });
+      setCode("");
       setTitle("");
       setDescription("");
       setVenue("");
+      setCategory("concert");
       setDate("");
       setTotalSeats(50);
       setPriceDollars("25.00");
@@ -91,9 +110,11 @@ export function AdminPanel({
 
   function startEdit(ev: EventItem) {
     setEditingId(ev.id);
+    setEditCode(ev.code);
     setEditTitle(ev.title);
     setEditDescription(ev.description);
     setEditVenue(ev.venue);
+    setEditCategory(ev.category);
     setEditDate(toLocalInputDateTime(ev.date));
     setEditTotalSeats(ev.totalSeats);
     setEditPriceDollars((ev.priceCents / 100).toFixed(2));
@@ -105,9 +126,11 @@ export function AdminPanel({
     setSavingEdit(true);
     try {
       await onUpdateEvent(editingId, {
+        code: editCode,
         title: editTitle,
         description: editDescription,
         venue: editVenue,
+        category: editCategory,
         date: new Date(editDate).toISOString(),
         totalSeats: editTotalSeats,
         priceCents: Math.round(Number(editPriceDollars) * 100),
@@ -117,6 +140,16 @@ export function AdminPanel({
       // Error banner is handled by parent; keep edit form open.
     } finally {
       setSavingEdit(false);
+    }
+  }
+
+  async function handleAddSeatsClick(eventId: number) {
+    const seats = seatAdditions[eventId] ?? 10;
+    setAddingSeatsId(eventId);
+    try {
+      await onAddSeats(eventId, seats);
+    } finally {
+      setAddingSeatsId(null);
     }
   }
 
@@ -132,7 +165,8 @@ export function AdminPanel({
           Box Office Administration
         </h2>
         <p className="mt-1 text-sm text-[#4b5565]">
-          Track confirmed revenue, manage event capacity, and audit reservations
+          Track confirmed revenue, manage events and seat capacity, and audit
+          reservations
         </p>
       </div>
 
@@ -177,6 +211,30 @@ export function AdminPanel({
           Create New Event
         </h3>
         <form onSubmit={handleSubmit} className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label className="block text-xs font-medium text-[#4b5565]">
+            Event Code
+            <input
+              type="text"
+              required
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="EVT-401"
+              className="mt-1.5 w-full rounded-lg border border-[#111827]/15 bg-[#f5f7fa] px-3 py-2 text-sm text-[#111827]"
+            />
+          </label>
+          <label className="block text-xs font-medium text-[#4b5565]">
+            Category
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="mt-1.5 w-full rounded-lg border border-[#111827]/15 bg-[#f5f7fa] px-3 py-2 text-sm text-[#111827]"
+            >
+              <option value="concert">Concert</option>
+              <option value="conference">Conference</option>
+              <option value="sports">Sports</option>
+              <option value="theatre">Theatre</option>
+            </select>
+          </label>
           <label className="block text-xs font-medium text-[#4b5565]">
             Title
             <input
@@ -263,13 +321,41 @@ export function AdminPanel({
             <div key={ev.id} className="py-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="font-medium text-[#111827]">{ev.title}</p>
-                  <p className="text-xs text-[#4b5565] tabular-nums">
-                    {ev.venue} · {ev.availableSeats}/{ev.totalSeats} seats left
-                    · {formatCurrency(ev.priceCents)}
+                  <p className="font-medium text-[#111827]">
+                    <span className="mr-2 rounded bg-[#eceff4] px-1.5 py-0.5 font-mono text-[11px] text-[#4b5565]">
+                      {ev.code}
+                    </span>
+                    {ev.title}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#4b5565] tabular-nums">
+                    {ev.category} · {ev.venue} · {ev.availableSeats}/
+                    {ev.totalSeats} seats left · {formatCurrency(ev.priceCents)}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      aria-label={`Seats to add to ${ev.title}`}
+                      value={seatAdditions[ev.id] ?? 10}
+                      onChange={(e) =>
+                        setSeatAdditions((prev) => ({
+                          ...prev,
+                          [ev.id]: Math.max(1, Number(e.target.value) || 1),
+                        }))
+                      }
+                      className="w-16 rounded-lg border border-[#111827]/15 bg-[#f5f7fa] px-2 py-1 text-xs text-[#111827]"
+                    />
+                    <button
+                      type="button"
+                      disabled={addingSeatsId === ev.id}
+                      onClick={() => handleAddSeatsClick(ev.id)}
+                      className="rounded-lg border border-[#1d4ed8]/30 bg-[#1d4ed8]/8 px-2.5 py-1.5 text-xs font-medium text-[#1d4ed8] hover:bg-[#1d4ed8]/15 disabled:opacity-50"
+                    >
+                      {addingSeatsId === ev.id ? "Adding..." : "Add Seats"}
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={() => startEdit(ev)}
@@ -292,6 +378,29 @@ export function AdminPanel({
                   onSubmit={handleSaveEdit}
                   className="mt-4 grid gap-3 rounded-lg border border-[#111827]/12 bg-[#f5f7fa] p-4 sm:grid-cols-2"
                 >
+                  <label className="block text-xs font-medium text-[#4b5565]">
+                    Event Code
+                    <input
+                      type="text"
+                      required
+                      value={editCode}
+                      onChange={(e) => setEditCode(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-1.5 text-sm text-[#111827]"
+                    />
+                  </label>
+                  <label className="block text-xs font-medium text-[#4b5565]">
+                    Category
+                    <select
+                      value={editCategory}
+                      onChange={(e) => setEditCategory(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-1.5 text-sm text-[#111827]"
+                    >
+                      <option value="concert">Concert</option>
+                      <option value="conference">Conference</option>
+                      <option value="sports">Sports</option>
+                      <option value="theatre">Theatre</option>
+                    </select>
+                  </label>
                   <label className="block text-xs font-medium text-[#4b5565]">
                     Title
                     <input
@@ -421,7 +530,7 @@ export function AdminPanel({
                 </span>
               </div>
               <div>
-                {b.seats} seat(s) · {formatCurrency(b.totalPriceCents)} ·{" "}
+                {b.seats} ticket(s) · {formatCurrency(b.totalPriceCents)} ·{" "}
                 <span
                   className={
                     b.status === "CONFIRMED"

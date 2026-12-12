@@ -8,23 +8,43 @@ interface EventListProps {
   events: EventItem[];
   pagination: EventPagination;
   search: string;
+  category: string;
+  minPriceDollars: string;
+  maxPriceDollars: string;
+  fromDate: string;
+  toDate: string;
   availableOnly: boolean;
   sort: EventSort;
   onSearchChange: (value: string) => void;
+  onCategoryChange: (value: string) => void;
+  onMinPriceChange: (value: string) => void;
+  onMaxPriceChange: (value: string) => void;
+  onFromDateChange: (value: string) => void;
+  onToDateChange: (value: string) => void;
   onAvailableOnlyChange: (value: boolean) => void;
   onSortChange: (value: EventSort) => void;
   onPageChange: (page: number) => void;
   isAuthenticated: boolean;
-  onBook: (eventId: number, seats: number) => Promise<void>;
+  onBook: (eventId: number, tickets: number) => Promise<void>;
 }
 
 export function EventList({
   events,
   pagination,
   search,
+  category,
+  minPriceDollars,
+  maxPriceDollars,
+  fromDate,
+  toDate,
   availableOnly,
   sort,
   onSearchChange,
+  onCategoryChange,
+  onMinPriceChange,
+  onMaxPriceChange,
+  onFromDateChange,
+  onToDateChange,
   onAvailableOnlyChange,
   onSortChange,
   onPageChange,
@@ -60,45 +80,105 @@ export function EventList({
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h2 className="font-display text-2xl font-normal tracking-tight text-[#111827]">
-            Upcoming Events
-          </h2>
-          <p className="mt-1 text-sm text-[#4b5565] tabular-nums">
-            Showing {events.length} of {pagination.total} events with live seat
-            availability
-          </p>
+      <div className="space-y-4">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h2 className="font-display text-2xl font-normal tracking-tight text-[#111827]">
+              Upcoming Events
+            </h2>
+            <p className="mt-1 text-sm text-[#4b5565] tabular-nums">
+              Showing {events.length} of {pagination.total} events with live
+              seat availability
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Search title, venue, code"
+              className="w-full sm:w-56 rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3.5 py-2 text-sm text-[#111827] placeholder-[#6b7487] focus:border-[#1d4ed8] focus:outline-none"
+            />
+
+            <select
+              aria-label="Filter by category"
+              value={category}
+              onChange={(e) => onCategoryChange(e.target.value)}
+              className="rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-2 text-sm text-[#111827] focus:border-[#1d4ed8] focus:outline-none"
+            >
+              <option value="">All categories</option>
+              <option value="concert">Concert</option>
+              <option value="conference">Conference</option>
+              <option value="sports">Sports</option>
+              <option value="theatre">Theatre</option>
+            </select>
+
+            <select
+              aria-label="Sort events"
+              value={sort}
+              onChange={(e) => onSortChange(e.target.value as EventSort)}
+              className="rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-2 text-sm text-[#111827] focus:border-[#1d4ed8] focus:outline-none"
+            >
+              <option value="date_asc">Date: Soonest first</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+            </select>
+
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-2 text-xs font-medium text-[#4b5565]">
+              <input
+                type="checkbox"
+                checked={availableOnly}
+                onChange={(e) => onAvailableOnlyChange(e.target.checked)}
+                className="accent-[#1d4ed8]"
+              />
+              Available seats only
+            </label>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search title or venue"
-            className="w-full sm:w-60 rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3.5 py-2 text-sm text-[#111827] placeholder-[#6b7487] focus:border-[#1d4ed8] focus:outline-none"
-          />
-
-          <select
-            aria-label="Sort events"
-            value={sort}
-            onChange={(e) => onSortChange(e.target.value as EventSort)}
-            className="rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-2 text-sm text-[#111827] focus:border-[#1d4ed8] focus:outline-none"
-          >
-            <option value="date_asc">Date: Soonest first</option>
-            <option value="price_asc">Price: Low to High</option>
-            <option value="price_desc">Price: High to Low</option>
-          </select>
-
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#111827]/15 bg-[#ffffff] px-3 py-2 text-xs font-medium text-[#4b5565]">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#111827]/10 bg-[#ffffff] px-4 py-3 text-xs text-[#4b5565]">
+          <label className="flex items-center gap-2">
+            <span>From</span>
             <input
-              type="checkbox"
-              checked={availableOnly}
-              onChange={(e) => onAvailableOnlyChange(e.target.checked)}
-              className="accent-[#1d4ed8]"
+              type="date"
+              value={fromDate}
+              onChange={(e) => onFromDateChange(e.target.value)}
+              className="rounded-md border border-[#111827]/15 bg-[#f5f7fa] px-2.5 py-1 text-xs text-[#111827]"
             />
-            Available seats only
+          </label>
+          <label className="flex items-center gap-2">
+            <span>To</span>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => onToDateChange(e.target.value)}
+              className="rounded-md border border-[#111827]/15 bg-[#f5f7fa] px-2.5 py-1 text-xs text-[#111827]"
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            <span>Min $</span>
+            <input
+              type="number"
+              min={0}
+              step="1"
+              value={minPriceDollars}
+              onChange={(e) => onMinPriceChange(e.target.value)}
+              placeholder="0"
+              className="w-20 rounded-md border border-[#111827]/15 bg-[#f5f7fa] px-2.5 py-1 text-xs text-[#111827]"
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            <span>Max $</span>
+            <input
+              type="number"
+              min={0}
+              step="1"
+              value={maxPriceDollars}
+              onChange={(e) => onMaxPriceChange(e.target.value)}
+              placeholder="Any"
+              className="w-20 rounded-md border border-[#111827]/15 bg-[#f5f7fa] px-2.5 py-1 text-xs text-[#111827]"
+            />
           </label>
         </div>
       </div>
@@ -124,7 +204,16 @@ export function EventList({
                 className="flex flex-col justify-between rounded-xl border border-[#111827]/10 bg-[#ffffff] p-6 shadow-[0_1px_2px_rgba(17,24,39,0.05)]"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded bg-[#eceff4] px-2 py-0.5 font-mono text-[11px] font-medium text-[#4b5565]">
+                      {event.code}
+                    </span>
+                    <span className="text-xs font-medium capitalize text-[#6b7487]">
+                      {event.category}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex items-start justify-between gap-3">
                     <h3 className="text-base font-semibold leading-snug text-[#111827]">
                       {event.title}
                     </h3>
@@ -180,12 +269,12 @@ export function EventList({
                     className="w-full rounded-lg bg-[#111827] px-4 py-2.5 text-sm font-medium text-[#ffffff] transition-colors duration-150 hover:bg-[#1f2937] disabled:cursor-not-allowed disabled:bg-[#eceff4] disabled:text-[#6b7487]"
                   >
                     {isPast
-                      ? "Event Ended"
+                      ? "Event Started"
                       : soldOut
                         ? "Sold Out"
                         : !isAuthenticated
-                          ? "Sign in to Reserve"
-                          : "Reserve Tickets"}
+                          ? "Sign in to Book"
+                          : "Book"}
                   </button>
                 </div>
               </article>
@@ -231,7 +320,7 @@ export function EventList({
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-medium text-[#1d4ed8]">
-                  Review Reservation
+                  Review Reservation · {checkoutEvent.code}
                 </p>
                 <h3
                   id="checkout-modal-title"
@@ -255,11 +344,11 @@ export function EventList({
 
             <div className="mt-5 space-y-4 rounded-xl border border-[#111827]/10 bg-[#f5f7fa] p-4">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-[#4b5565]">Number of seats</span>
+                <span className="text-[#4b5565]">Number of tickets</span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    aria-label="Decrease seats"
+                    aria-label="Decrease tickets"
                     onClick={() =>
                       setCheckoutSeats((s) => Math.max(1, s - 1))
                     }
@@ -272,7 +361,7 @@ export function EventList({
                   </span>
                   <button
                     type="button"
-                    aria-label="Increase seats"
+                    aria-label="Increase tickets"
                     onClick={() =>
                       setCheckoutSeats((s) =>
                         Math.min(checkoutEvent.availableSeats, s + 1)
@@ -286,7 +375,7 @@ export function EventList({
               </div>
 
               <div className="flex justify-between text-xs text-[#4b5565] tabular-nums">
-                <span>Price per seat</span>
+                <span>Price per ticket</span>
                 <span>{formatCurrency(checkoutEvent.priceCents)}</span>
               </div>
 
@@ -321,7 +410,7 @@ export function EventList({
                 onClick={handleConfirmBooking}
                 className="rounded-lg bg-[#1d4ed8] px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-[#1e40af] disabled:opacity-50"
               >
-                {submitting ? "Confirming..." : "Confirm Reservation"}
+                {submitting ? "Confirming..." : "Confirm Booking"}
               </button>
             </div>
           </div>

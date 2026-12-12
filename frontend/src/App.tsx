@@ -23,6 +23,11 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [tab, setTab] = useState<Tab>("events");
   const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const [minPriceDollars, setMinPriceDollars] = useState("");
+  const [maxPriceDollars, setMaxPriceDollars] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [availableOnly, setAvailableOnly] = useState(false);
   const [sort, setSort] = useState<EventSort>("date_asc");
   const [page, setPage] = useState(1);
@@ -43,8 +48,28 @@ export function App() {
   } | null>(null);
 
   const loadEvents = useCallback(async () => {
-    const res = await api.listEvents({
+    const minPrice =
+      minPriceDollars !== ""
+        ? Math.round(Number(minPriceDollars) * 100)
+        : undefined;
+    const maxPrice =
+      maxPriceDollars !== ""
+        ? Math.round(Number(maxPriceDollars) * 100)
+        : undefined;
+
+    const res = await api.searchEvents({
       q: search,
+      category,
+      from: fromDate ? new Date(`${fromDate}T00:00:00`).toISOString() : undefined,
+      to: toDate ? new Date(`${toDate}T23:59:59`).toISOString() : undefined,
+      minPrice:
+        minPrice !== undefined && Number.isFinite(minPrice)
+          ? minPrice
+          : undefined,
+      maxPrice:
+        maxPrice !== undefined && Number.isFinite(maxPrice)
+          ? maxPrice
+          : undefined,
       availableOnly,
       sort,
       page,
@@ -52,7 +77,17 @@ export function App() {
     });
     setEvents(res.events);
     setPagination(res.pagination);
-  }, [search, availableOnly, sort, page]);
+  }, [
+    search,
+    category,
+    minPriceDollars,
+    maxPriceDollars,
+    fromDate,
+    toDate,
+    availableOnly,
+    sort,
+    page,
+  ]);
 
   const loadUserWorkspace = useCallback(
     async (activeToken: string, activeUser: User) => {
@@ -119,13 +154,13 @@ export function App() {
     setNotice({ kind: "success", text: "Signed out" });
   }
 
-  async function handleBook(eventId: number, seats: number) {
+  async function handleBook(eventId: number, tickets: number) {
     if (!token || !user) return;
-    await api.createBooking(token, { eventId, seats });
+    await api.bookEvent(token, eventId, tickets);
     await Promise.all([loadEvents(), loadUserWorkspace(token, user)]);
     setNotice({
       kind: "success",
-      text: `Booked ${seats} ${seats === 1 ? "ticket" : "tickets"}`,
+      text: `Booked ${tickets} ${tickets === 1 ? "ticket" : "tickets"}`,
     });
   }
 
@@ -147,9 +182,11 @@ export function App() {
   }
 
   async function handleCreateEvent(payload: {
+    code: string;
     title: string;
     description: string;
     venue: string;
+    category: string;
     date: string;
     totalSeats: number;
     priceCents: number;
@@ -171,9 +208,11 @@ export function App() {
   async function handleUpdateEvent(
     id: number,
     payload: {
+      code: string;
       title: string;
       description: string;
       venue: string;
+      category: string;
       date: string;
       totalSeats: number;
       priceCents: number;
@@ -190,6 +229,20 @@ export function App() {
         text: err instanceof Error ? err.message : "Could not update event",
       });
       throw err;
+    }
+  }
+
+  async function handleAddSeats(id: number, seats: number) {
+    if (!token || !user) return;
+    try {
+      await api.addSeats(token, id, seats);
+      await Promise.all([loadEvents(), loadUserWorkspace(token, user)]);
+      setNotice({ kind: "success", text: `Added ${seats} seats to event` });
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Could not add seats",
+      });
     }
   }
 
@@ -313,10 +366,35 @@ export function App() {
             events={events}
             pagination={pagination}
             search={search}
+            category={category}
+            minPriceDollars={minPriceDollars}
+            maxPriceDollars={maxPriceDollars}
+            fromDate={fromDate}
+            toDate={toDate}
             availableOnly={availableOnly}
             sort={sort}
             onSearchChange={(val) => {
               setSearch(val);
+              setPage(1);
+            }}
+            onCategoryChange={(val) => {
+              setCategory(val);
+              setPage(1);
+            }}
+            onMinPriceChange={(val) => {
+              setMinPriceDollars(val);
+              setPage(1);
+            }}
+            onMaxPriceChange={(val) => {
+              setMaxPriceDollars(val);
+              setPage(1);
+            }}
+            onFromDateChange={(val) => {
+              setFromDate(val);
+              setPage(1);
+            }}
+            onToDateChange={(val) => {
+              setToDate(val);
               setPage(1);
             }}
             onAvailableOnlyChange={(val) => {
@@ -344,6 +422,7 @@ export function App() {
             stats={stats}
             onCreateEvent={handleCreateEvent}
             onUpdateEvent={handleUpdateEvent}
+            onAddSeats={handleAddSeats}
             onDeleteEvent={handleDeleteEvent}
           />
         )}

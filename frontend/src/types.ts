@@ -1,5 +1,7 @@
 export type UserRole = "USER" | "ADMIN";
 
+export type EventCategory = "concert" | "conference" | "sports" | "theatre";
+
 export interface User {
   id: number;
   name: string;
@@ -9,9 +11,11 @@ export interface User {
 
 export interface EventItem {
   id: number;
+  code: string;
   title: string;
   description: string;
   venue: string;
+  category: string;
   date: string;
   totalSeats: number;
   availableSeats: number;
