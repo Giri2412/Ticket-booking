@@ -18,6 +18,22 @@ describe("Production Hardening & Health", () => {
     await prisma.$disconnect();
   });
 
+  it("GET / and GET /health return service info and DB health status", async () => {
+    const rootRes = await request(app).get("/");
+    expect(rootRes.status).toBe(200);
+    expect(rootRes.body).toMatchObject({
+      service: "Eventora Box Office API",
+      status: "ok",
+    });
+
+    const healthAlias = await request(app).get("/health");
+    expect(healthAlias.status).toBe(200);
+    expect(healthAlias.body).toMatchObject({
+      status: "ok",
+      database: "connected",
+    });
+  });
+
   it("GET /api/health verifies database connectivity and returns uptime", async () => {
     const res = await request(app).get("/api/health");
 
