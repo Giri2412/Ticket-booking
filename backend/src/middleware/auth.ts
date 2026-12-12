@@ -9,6 +9,13 @@ export interface AuthUser {
   role: string;
 }
 
+export const USER_PUBLIC_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+} as const;
+
 export interface AuthenticatedRequest extends Request {
   user?: AuthUser;
 }
@@ -55,7 +62,7 @@ export async function requireAuth(
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, name: true, email: true, role: true },
+      select: USER_PUBLIC_SELECT,
     });
 
     if (!user) {

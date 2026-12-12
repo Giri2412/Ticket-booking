@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma";
 import {
   AuthenticatedRequest,
+  USER_PUBLIC_SELECT,
   requireAuth,
   signToken,
 } from "../middleware/auth";
@@ -38,7 +39,7 @@ authRouter.post("/register", async (req, res: Response) => {
       passwordHash,
       role: "USER",
     },
-    select: { id: true, name: true, email: true, role: true },
+    select: USER_PUBLIC_SELECT,
   });
 
   const token = signToken(user);
