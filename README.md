@@ -1,14 +1,53 @@
-# Eventora
-React/Tailwind SPA with FastAPI and persistent SQLite. Booking and cancellation use immediate transactions to prevent concurrent overselling. Money is stored in integer minor units. Event deletion is blocked when booking history exists to preserve records.
+# Event Ticket Booking System
 
-## Run locally
-Python 3.11+ and Node 22 recommended. In backend: `python -m venv .venv`, activate it, `pip install -r requirements.txt`, `python create_admin.py`, then `uvicorn main:app --reload`. Set JWT_SECRET to a strong stable secret for persistent sessions. In frontend: `npm install`, `npm run dev`. Open http://localhost:5173. API docs: http://localhost:8000/docs. Register normal users through the UI; create events with the administrator account.
+Full-stack Event Ticket Booking application built on branch `feat/tdd-implementation` following strict **Test-Driven Development (Red–Green–Refactor)**.
 
-## Tests
-From backend run `pytest -q`. See test-report.txt. The initial test was committed before implementation and failed on missing module. Current coverage is limited to a lifecycle integration test; expand before submission.
+## Tech Stack
+- **Backend:** Node.js, TypeScript, Express, Prisma ORM, SQLite, bcryptjs, JSON Web Tokens (`jsonwebtoken`)
+- **Testing:** Vitest + Supertest (`backend/tests/*.test.ts`)
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4
+
+## Key Features & Guarantees
+- **Authentication & RBAC:** Email/password registration and login (`POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`) with bcrypt password hashing, JWT Bearer auth, and `USER` / `ADMIN` role enforcement. Public registration always creates `USER`.
+- **Events Management:** Public event discovery and search (`GET /api/events?q=...`, `GET /api/events/:id`), plus Admin-only creation, updates, and deletion (`POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id`). Updating `totalSeats` prevents reducing capacity below already booked seats, and deletion is blocked (`409`) if booking history exists.
+- **Transactional Ticket Bookings:** Atomic seat reservation (`POST /api/bookings`) and cancellation (`PATCH /api/bookings/:id/cancel`) executed inside `prisma.$transaction` with conditional `availableSeats >= seats` updates to prevent concurrent overselling. Includes user booking history (`GET /api/bookings/me`) and Admin overview (`GET /api/bookings`).
+
+## Local Setup
+
+### 1. Backend
+```bash
+cd backend
+cp .env.example .env
+npm install
+npx prisma migrate dev
+npm run seed
+npm run dev
+```
+- API runs on `http://localhost:4000` (health check: `GET /api/health`).
+- Seeded demo admin: `admin@eventora.local` / `Admin123!`.
+
+### 2. Frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
+- Vite dev server runs on `http://localhost:5173` and proxies `/api` requests to `http://localhost:4000`.
+
+## Running Tests & Builds
+```bash
+# Backend integration tests (Vitest + Supertest against isolated SQLite test.db)
+cd backend
+npm test
+npm run build
+
+# Frontend typecheck & production build
+cd ../frontend
+npm run build
+```
 
 ## My AI Usage
-ChatGPT generated the initial tests, API, frontend and setup documentation in this conversation. AI accelerated scaffolding and implementation; the candidate must personally review, test and explain the code, and add their own truthful reflection before submission. AI-assisted commits include co-author trailers.
-
-## Submission checklist
-Add the complete unedited AI conversation export or public share link to prompts/; capture actual application screenshots; run frontend build and browser tests; review the Git history and extend TDD coverage. No deployment or screenshots have been verified yet. The local development proxy is not a production deployment configuration.
+- **Gemini:** Used for architecture analysis, TDD execution planning, strict Red–Green–Refactor guardrails, and initial scaffolding blueprints (see `prompts/gemini-session-1.md`).
+- **Google Antigravity:** Used for local file generation, Prisma migration setup, incremental Red–Green–Refactor test and implementation cycles, terminal test/build verification, and Git commit/branch workflow (see `prompts/antigravity-session-1.md`).
+- Every AI-assisted commit on `feat/tdd-implementation` includes `Co-authored-by: Google Antigravity <antigravity@users.noreply.github.com>`.
+- **Candidate reflection:** Review the commit history, test cases, and transaction logic before merging `feat/tdd-implementation` into `main` using **"Create a merge commit"** (not Squash) to preserve the Red–Green–Refactor TDD commit trail.
