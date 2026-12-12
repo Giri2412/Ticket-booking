@@ -1,19 +1,39 @@
-# Event Ticket Booking System
+# Eventora Box Office — Event Ticket Booking System
 
-Production-ready full-stack Event Ticket Booking application built on branch `feat/tdd-implementation` following strict **Test-Driven Development (Red–Green–Refactor)**.
+Full-stack **Event Ticket Booking System** built on branch `feat/tdd-implementation` following strict **Test-Driven Development (Red–Green–Refactor)** for the Incubyte TDD Kata.
 
 ## Tech Stack
-- **Backend:** Node.js, TypeScript, Express, Prisma ORM, SQLite, bcryptjs, JSON Web Tokens (`jsonwebtoken`)
-- **Testing:** Vitest + Supertest (`backend/tests/*.test.ts` — 5 suites, 28 tests)
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4
-- **Containers:** Multi-stage Dockerfiles (`backend/Dockerfile`, `frontend/Dockerfile` with Nginx `/api` proxy) and `compose.yaml`
+- **Backend:** Node.js, TypeScript, Express, Prisma ORM, SQLite (`file:./dev.db` / `file:./prod.db`), bcryptjs, JSON Web Tokens (`jsonwebtoken`)
+- **Testing:** Vitest + Supertest (`backend/tests/*.test.ts` — 7 suites, 37 integration tests)
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4 (Crisp Cool Paper & Cobalt Blue UI)
+- **Deployment / Containers:** Render single-URL Express + SPA hosting (`render.yaml`), multi-stage Dockerfiles (`backend/Dockerfile`, `frontend/Dockerfile`), and `compose.yaml`
 
-## Key Features & Production Hardening
-- **Authentication & RBAC:** Email/password registration and login (`POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`) with bcrypt password hashing, JWT Bearer auth, and `USER` / `ADMIN` role enforcement.
-- **Security Hardening:** Defensive HTTP headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`), `X-Powered-By` disabled, JSON payload size limits (`100kb`), configurable `CORS_ORIGIN`, auth rate limiting (`429`), and production `JWT_SECRET` guard + graceful `SIGTERM`/`SIGINT` shutdown.
-- **Events Discovery & Admin CRUD:** Search (`?q=`), availability filter (`?availableOnly=true`), sorting (`date_asc`, `price_asc`, `price_desc`), and pagination (`?page=&limit=`) on `GET /api/events`; Admin create/edit/delete (`POST/PUT/DELETE /api/events`) preventing seat reduction below booked count and blocking deletion (`409`) when bookings exist.
-- **Transactional Bookings & Digital Ticket Passes:** Atomic seat reservations (`POST /api/bookings`), past-event booking guard (`409`), cancellation with seat restoration (`PATCH /api/bookings/:id/cancel`), booking receipt details with `TKT-XXXXXX` reference codes (`GET /api/bookings/:id`), and Admin revenue/occupancy analytics (`GET /api/bookings/stats`).
-- **Health Check:** `GET /api/health` verifies live SQLite connectivity (`SELECT 1`) and returns uptime.
+## Application Screenshots
+
+![Eventora Box Office Events Dashboard](./docs/screenshots/events-dashboard.png)
+
+## Core API Endpoints & Business Rules
+
+### Authentication
+- `POST /api/auth/register` — Register user (`name`, `email`, `password`), hashes password with bcrypt, always assigns `USER` role, returns `{ user, token }`
+- `POST /api/auth/login` — Authenticate with `email` and `password`, returns JWT `{ user, token }`
+- `GET /api/auth/me` — Retrieve authenticated user profile (`Authorization: Bearer <token>`)
+
+### Events
+- `GET /api/events` — List upcoming events with pagination (`?page=&limit=`) and sorting (`date_asc`, `price_asc`, `price_desc`)
+- `GET /api/events/search` — Search/filter events by `?q=` (name/venue/description/code), `?category=`, date range (`?from=&to=`), price range (`?minPrice=&maxPrice=` in cents), and `?availableOnly=true`
+- `GET /api/events/:id` — Get single event details
+- `POST /api/events` *(Admin only)* — Create event with unique `code`, `title`, `description`, `venue`, `category`, `date`, `totalSeats`, and `priceCents` (rejects duplicate `code` with `409`)
+- `PUT /api/events/:id` *(Admin only)* — Update event details, enforcing unique `code` and preventing `totalSeats` below already-booked seats
+- `POST /api/events/:id/add-seats` *(Admin only)* — Increment `totalSeats` and `availableSeats` (`{ "seats": 50 }`)
+- `DELETE /api/events/:id` *(Admin only)* — Delete event (blocked with `409` if booking history exists)
+
+### Bookings
+- `POST /api/events/:id/book` *(and `POST /api/bookings`)* — Atomically book whole-number `tickets >= 1` inside `prisma.$transaction`, enforcing `availableSeats >= tickets` and future event date (`409` if sold out or started), storing `totalPriceCents` and `status: "CONFIRMED"`
+- `GET /api/bookings/me` — List logged-in user's bookings with `TKT-XXXXXX` reference codes
+- `GET /api/bookings/:id` — View individual booking receipt (owner or Admin)
+- `GET /api/bookings` & `GET /api/bookings/stats` *(Admin only)* — View all bookings and revenue/occupancy totals
+- `POST /api/bookings/:id/cancel` *(and `PATCH /api/bookings/:id/cancel`)* — Cancel booking (owner only, strictly before event starts, cannot cancel twice) and atomically restore `availableSeats`
 
 ## Local Setup
 
@@ -26,7 +46,7 @@ npx prisma migrate dev
 npm run seed
 npm run dev
 ```
-- API runs on `http://localhost:4000` (health check: `GET /api/health`).
+- API runs on `http://localhost:4000` (health check: `GET /api/health` and `GET /health`).
 - Seeded demo admin: `admin@eventora.local` / `Admin123!`.
 
 ### 2. Frontend
@@ -54,9 +74,12 @@ npm run build
 cd ../frontend
 npm run build
 ```
+See [test-report.txt](./test-report.txt) for the latest test execution report.
 
 ## My AI Usage
-- **Gemini:** Used for architecture analysis, TDD execution planning, strict Red–Green–Refactor guardrails, and initial scaffolding blueprints (see `prompts/gemini-session-1.md`).
-- **Google Antigravity:** Used for local file generation, Prisma migration setup, incremental Red–Green–Refactor test and implementation cycles, production hardening, Docker packaging, terminal test/build verification, live browser verification, and Git commit/PR workflow (see `prompts/antigravity-session-1.md`).
-- Every AI-assisted commit on `feat/tdd-implementation` includes `Co-authored-by: Google Antigravity <antigravity@users.noreply.github.com>`.
-- **Candidate reflection:** Review the commit history, test cases, and transaction logic before merging `feat/tdd-implementation` into `main` using **"Create a merge commit"** (never Squash) to preserve the Red–Green–Refactor TDD commit trail.
+- **Tools Used:** **Gemini** (`https://share.gemini.google/rL0oZhmqlQ6r`) and **Google Antigravity**.
+- **How They Were Used:**
+  - **Gemini:** Used for initial architecture analysis, TDD execution planning, strict Red–Green–Refactor guardrails, and scaffolding blueprints (saved in `prompts/gemini-session-1.md`).
+  - **Google Antigravity:** Used for local file scaffolding, Prisma SQLite schema migrations, writing failing tests first and minimal implementations across Red–Green–Refactor cycles, frontend React + TypeScript + Tailwind UI crafting and theming, production hardening, Docker/Render configuration, and running tests/builds and live browser verification (saved unedited in `prompts/antigravity-session-1.jsonl` and `prompts/antigravity-session-1.md`).
+- **Commit Attribution:** Every AI-assisted commit on `feat/tdd-implementation` ends with two empty lines and `Co-authored-by: Google Antigravity <antigravity@users.noreply.github.com>`.
+- **Reflection:** Enforcing strict Red–Green–Refactor commits prevented AI code generation from one-shotting unverified logic, caught real edge cases early (concurrent booking race conditions, malformed JSON `500` responses, null date coercion, and missing kata routes), and produced a clean, auditable Git history.
