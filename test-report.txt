@@ -4,8 +4,9 @@ Backend Vitest + Supertest Run (feat/tdd-implementation):
 - tests/bookings.test.ts: 6 passed (6)
 - tests/production.test.ts: 4 passed (4)
 - tests/analytics_and_filtering.test.ts: 3 passed (3)
-Total: 5 test files passed, 28 tests passed (28)
+- tests/bugfixes.test.ts: 2 passed (2)
+Total: 6 test files passed, 30 tests passed (30)
 Backend TypeScript build (`tsc`): passed (exit code 0)
 
 Frontend Production Build (`tsc -b && vite build`):
-- 34 modules transformed, built in 2.05s (exit code 0)
+- 34 modules transformed, built in 1.73s (exit code 0)
