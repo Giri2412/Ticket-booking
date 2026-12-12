@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import bcrypt from "bcryptjs";
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -104,5 +107,34 @@ describe("Production Hardening & Health", () => {
 
     expect(blocked.status).toBe(429);
     expect(blocked.body.error).toMatch(/too many/i);
+  });
+
+  it("serves built frontend SPA on / when serveFrontend is enabled while keeping /api JSON", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "eventora-ui-"));
+    fs.writeFileSync(
+      path.join(tmpDir, "index.html"),
+      "<!doctype html><html><body><div id='root'>Eventora UI</div></body></html>"
+    );
+
+    try {
+      const fullApp = createApp({
+        serveFrontend: true,
+        frontendDistPath: tmpDir,
+      });
+
+      const uiRes = await request(fullApp).get("/");
+      expect(uiRes.status).toBe(200);
+      expect(uiRes.headers["content-type"]).toMatch(/text\/html/);
+      expect(uiRes.text).toContain("Eventora UI");
+
+      const apiRes = await request(fullApp).get("/api");
+      expect(apiRes.status).toBe(200);
+      expect(apiRes.body).toMatchObject({
+        service: "Eventora Box Office API",
+        status: "ok",
+      });
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });
