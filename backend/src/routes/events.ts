@@ -1,51 +1,58 @@
 import { Router, Response } from "express";
 import { prisma } from "../lib/prisma";
 import { requireAdmin, requireAuth } from "../middleware/auth";
+import { asyncHandler } from "../utils/asyncHandler";
 import { HttpError } from "../utils/httpError";
 import { parsePositiveIntId, readTrimmedString } from "../utils/validation";
 
 export const eventsRouter = Router();
 
-eventsRouter.get("/", async (req, res: Response) => {
-  const q = readTrimmedString(req.query.q);
+eventsRouter.get(
+  "/",
+  asyncHandler(async (req, res: Response) => {
+    const q = readTrimmedString(req.query.q);
 
-  const events = await prisma.event.findMany({
-    where: q
-      ? {
-          OR: [
-            { title: { contains: q } },
-            { venue: { contains: q } },
-            { description: { contains: q } },
-          ],
-        }
-      : undefined,
-    orderBy: { date: "asc" },
-  });
+    const events = await prisma.event.findMany({
+      where: q
+        ? {
+            OR: [
+              { title: { contains: q } },
+              { venue: { contains: q } },
+              { description: { contains: q } },
+            ],
+          }
+        : undefined,
+      orderBy: { date: "asc" },
+    });
 
-  res.status(200).json({ events });
-});
+    res.status(200).json({ events });
+  })
+);
 
-eventsRouter.get("/:id", async (req, res: Response) => {
-  const id = parsePositiveIntId(req.params.id);
-  if (!id) {
-    res.status(400).json({ error: "Invalid event id" });
-    return;
-  }
+eventsRouter.get(
+  "/:id",
+  asyncHandler(async (req, res: Response) => {
+    const id = parsePositiveIntId(req.params.id);
+    if (!id) {
+      res.status(400).json({ error: "Invalid event id" });
+      return;
+    }
 
-  const event = await prisma.event.findUnique({ where: { id } });
-  if (!event) {
-    res.status(404).json({ error: "Event not found" });
-    return;
-  }
+    const event = await prisma.event.findUnique({ where: { id } });
+    if (!event) {
+      res.status(404).json({ error: "Event not found" });
+      return;
+    }
 
-  res.status(200).json({ event });
-});
+    res.status(200).json({ event });
+  })
+);
 
 eventsRouter.post(
   "/",
   requireAuth,
   requireAdmin,
-  async (req, res: Response) => {
+  asyncHandler(async (req, res: Response) => {
     const title = readTrimmedString(req.body?.title);
     const description = readTrimmedString(req.body?.description);
     const venue = readTrimmedString(req.body?.venue);
@@ -84,111 +91,105 @@ eventsRouter.post(
     });
 
     res.status(201).json({ event });
-  }
+  })
 );
 
 eventsRouter.put(
   "/:id",
   requireAuth,
   requireAdmin,
-  async (req, res: Response, next) => {
+  asyncHandler(async (req, res: Response) => {
     const id = parsePositiveIntId(req.params.id);
     if (!id) {
       res.status(400).json({ error: "Invalid event id" });
       return;
     }
 
-    try {
-      const updated = await prisma.$transaction(async (tx) => {
-        const existing = await tx.event.findUnique({ where: { id } });
-        if (!existing) {
-          throw new HttpError(404, "Event not found");
+    const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.event.findUnique({ where: { id } });
+      if (!existing) {
+        throw new HttpError(404, "Event not found");
+      }
+
+      const bookedSeats = existing.totalSeats - existing.availableSeats;
+      const data: {
+        title?: string;
+        description?: string;
+        venue?: string;
+        date?: Date;
+        totalSeats?: number;
+        availableSeats?: number;
+        priceCents?: number;
+      } = {};
+
+      if (req.body?.title !== undefined) {
+        const title = readTrimmedString(req.body.title);
+        if (!title) throw new HttpError(400, "Title cannot be empty");
+        data.title = title;
+      }
+
+      if (req.body?.description !== undefined) {
+        if (typeof req.body.description !== "string") {
+          throw new HttpError(400, "Description must be a string");
         }
+        data.description = req.body.description.trim();
+      }
 
-        const bookedSeats = existing.totalSeats - existing.availableSeats;
-        const data: {
-          title?: string;
-          description?: string;
-          venue?: string;
-          date?: Date;
-          totalSeats?: number;
-          availableSeats?: number;
-          priceCents?: number;
-        } = {};
+      if (req.body?.venue !== undefined) {
+        const venue = readTrimmedString(req.body.venue);
+        if (!venue) throw new HttpError(400, "Venue cannot be empty");
+        data.venue = venue;
+      }
 
-        if (req.body?.title !== undefined) {
-          const title =
-            typeof req.body.title === "string" ? req.body.title.trim() : "";
-          if (!title) throw new HttpError(400, "Title cannot be empty");
-          data.title = title;
+      if (req.body?.date !== undefined) {
+        const parsedDate = new Date(req.body.date);
+        if (Number.isNaN(parsedDate.getTime())) {
+          throw new HttpError(400, "Invalid event date");
         }
+        data.date = parsedDate;
+      }
 
-        if (req.body?.description !== undefined) {
-          if (typeof req.body.description !== "string") {
-            throw new HttpError(400, "Description must be a string");
-          }
-          data.description = req.body.description.trim();
+      if (req.body?.priceCents !== undefined) {
+        const priceCents = Number(req.body.priceCents);
+        if (!Number.isInteger(priceCents) || priceCents < 0) {
+          throw new HttpError(
+            400,
+            "priceCents must be a non-negative integer"
+          );
         }
+        data.priceCents = priceCents;
+      }
 
-        if (req.body?.venue !== undefined) {
-          const venue =
-            typeof req.body.venue === "string" ? req.body.venue.trim() : "";
-          if (!venue) throw new HttpError(400, "Venue cannot be empty");
-          data.venue = venue;
+      if (req.body?.totalSeats !== undefined) {
+        const totalSeats = Number(req.body.totalSeats);
+        if (!Number.isInteger(totalSeats) || totalSeats <= 0) {
+          throw new HttpError(400, "totalSeats must be a positive integer");
         }
-
-        if (req.body?.date !== undefined) {
-          const parsedDate = new Date(req.body.date);
-          if (Number.isNaN(parsedDate.getTime())) {
-            throw new HttpError(400, "Invalid event date");
-          }
-          data.date = parsedDate;
+        if (totalSeats < bookedSeats) {
+          throw new HttpError(
+            400,
+            `totalSeats cannot be less than already booked seats (${bookedSeats})`
+          );
         }
+        data.totalSeats = totalSeats;
+        data.availableSeats = totalSeats - bookedSeats;
+      }
 
-        if (req.body?.priceCents !== undefined) {
-          const priceCents = Number(req.body.priceCents);
-          if (!Number.isInteger(priceCents) || priceCents < 0) {
-            throw new HttpError(
-              400,
-              "priceCents must be a non-negative integer"
-            );
-          }
-          data.priceCents = priceCents;
-        }
-
-        if (req.body?.totalSeats !== undefined) {
-          const totalSeats = Number(req.body.totalSeats);
-          if (!Number.isInteger(totalSeats) || totalSeats <= 0) {
-            throw new HttpError(400, "totalSeats must be a positive integer");
-          }
-          if (totalSeats < bookedSeats) {
-            throw new HttpError(
-              400,
-              `totalSeats cannot be less than already booked seats (${bookedSeats})`
-            );
-          }
-          data.totalSeats = totalSeats;
-          data.availableSeats = totalSeats - bookedSeats;
-        }
-
-        return tx.event.update({
-          where: { id },
-          data,
-        });
+      return tx.event.update({
+        where: { id },
+        data,
       });
+    });
 
-      res.status(200).json({ event: updated });
-    } catch (err) {
-      next(err);
-    }
-  }
+    res.status(200).json({ event: updated });
+  })
 );
 
 eventsRouter.delete(
   "/:id",
   requireAuth,
   requireAdmin,
-  async (req, res: Response) => {
+  asyncHandler(async (req, res: Response) => {
     const id = parsePositiveIntId(req.params.id);
     if (!id) {
       res.status(400).json({ error: "Invalid event id" });
@@ -214,5 +215,5 @@ eventsRouter.delete(
 
     await prisma.event.delete({ where: { id } });
     res.status(204).send();
-  }
+  })
 );
