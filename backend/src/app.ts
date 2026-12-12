@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import express, { NextFunction, Request, Response } from "express";
 import cors from "cors";
 import { prisma } from "./lib/prisma";
@@ -10,6 +12,8 @@ import { HttpError } from "./utils/httpError";
 export interface AppOptions {
   authRateLimitMax?: number;
   authRateLimitWindowMs?: number;
+  serveFrontend?: boolean;
+  frontendDistPath?: string;
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -27,12 +31,14 @@ export function createApp(options: AppOptions = {}) {
   );
   app.use(express.json({ limit: "100kb" }));
 
-  app.get("/", (_req, res) => {
-    res.status(200).json({
-      service: "Eventora Box Office API",
-      status: "ok",
-      health: "/api/health",
-    });
+  const serviceInfo = {
+    service: "Eventora Box Office API",
+    status: "ok",
+    health: "/api/health",
+  };
+
+  app.get("/api", (_req, res) => {
+    res.status(200).json(serviceInfo);
   });
 
   const healthHandler = async (_req: Request, res: Response) => {
@@ -62,6 +68,28 @@ export function createApp(options: AppOptions = {}) {
   app.use("/api/auth", authLimiter, authRouter);
   app.use("/api/events", eventsRouter);
   app.use("/api/bookings", bookingsRouter);
+
+  const shouldServeFrontend =
+    options.serveFrontend ??
+    (process.env.NODE_ENV !== "test" && process.env.VITEST !== "true");
+  const distDir =
+    options.frontendDistPath ?? path.resolve(__dirname, "../../frontend/dist");
+  const indexHtml = path.join(distDir, "index.html");
+
+  if (shouldServeFrontend && fs.existsSync(indexHtml)) {
+    app.use(express.static(distDir));
+    app.get("*", (req, res, next) => {
+      if (req.path.startsWith("/api") || req.path === "/health") {
+        next();
+        return;
+      }
+      res.sendFile(indexHtml);
+    });
+  } else {
+    app.get("/", (_req, res) => {
+      res.status(200).json(serviceInfo);
+    });
+  }
 
   app.use(
     (err: unknown, _req: Request, res: Response, _next: NextFunction) => {

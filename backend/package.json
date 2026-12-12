@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "tsc && node -e \"const fs=require('fs'),cp=require('child_process');if(process.env.RENDER==='true'&&fs.existsSync('../frontend/package.json')){cp.execSync('npm --prefix ../frontend install --include=dev && npm --prefix ../frontend run build',{stdio:'inherit'})}\"",
+    "build:render": "npm --prefix ../frontend install --include=dev && npm --prefix ../frontend run build && tsc",
     "start": "node dist/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
