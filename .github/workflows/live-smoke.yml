@@ -1,4 +1,4 @@
-name: Live deployment smoke test
+name: Smoke Verification
 on:
   workflow_dispatch:
   push:
@@ -11,7 +11,42 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.12'
-      - run: python scripts/live_smoke.py
+          node-version: '22'
+      - name: Install & build backend
+        working-directory: backend
+        run: |
+          npm ci
+          npx prisma generate
+          npx prisma migrate deploy
+          npm run build
+        env:
+          DATABASE_URL: "file:./smoke.db"
+      - name: Run live HTTP smoke test against Express API
+        working-directory: backend
+        env:
+          NODE_ENV: production
+          PORT: 4000
+          DATABASE_URL: "file:./smoke.db"
+          JWT_SECRET: "ci-smoke-test-strong-secret-key-12345"
+        run: |
+          node dist/server.js &
+          SERVER_PID=$!
+          sleep 2
+          node -e "
+            (async () => {
+              const health = await fetch('http://localhost:4000/api/health');
+              if (!health.ok) process.exit(1);
+              const events = await fetch('http://localhost:4000/api/events');
+              if (!events.ok) process.exit(1);
+              const reg = await fetch('http://localhost:4000/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: 'bad', password: '123' })
+              });
+              if (reg.status !== 400) process.exit(1);
+              console.log('Smoke checks passed.');
+            })().catch(() => process.exit(1));
+          "
+          kill $SERVER_PID

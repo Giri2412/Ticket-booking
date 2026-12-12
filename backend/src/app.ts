@@ -54,6 +54,15 @@ export function createApp(options: AppOptions = {}) {
 
   app.use(
     (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+      const bodyErr = err as { type?: string; status?: number };
+      if (bodyErr?.type === "entity.parse.failed") {
+        res.status(400).json({ error: "Invalid JSON payload" });
+        return;
+      }
+      if (bodyErr?.type === "entity.too.large") {
+        res.status(413).json({ error: "Request payload too large" });
+        return;
+      }
       if (err instanceof HttpError) {
         res.status(err.status).json({ error: err.message });
         return;

@@ -161,6 +161,7 @@ export function App() {
         kind: "error",
         text: err instanceof Error ? err.message : "Could not create event",
       });
+      throw err;
     }
   }
 
@@ -185,6 +186,7 @@ export function App() {
         kind: "error",
         text: err instanceof Error ? err.message : "Could not update event",
       });
+      throw err;
     }
   }
 

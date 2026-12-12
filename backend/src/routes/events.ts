@@ -90,7 +90,8 @@ eventsRouter.post(
     const title = readTrimmedString(req.body?.title);
     const description = readTrimmedString(req.body?.description);
     const venue = readTrimmedString(req.body?.venue);
-    const rawDate = req.body?.date;
+    const rawDate =
+      typeof req.body?.date === "string" ? req.body.date.trim() : "";
     const parsedDate = rawDate ? new Date(rawDate) : null;
     const totalSeats = Number(req.body?.totalSeats);
     const priceCents = Number(req.body?.priceCents);
@@ -176,8 +177,10 @@ eventsRouter.put(
       }
 
       if (req.body?.date !== undefined) {
-        const parsedDate = new Date(req.body.date);
-        if (Number.isNaN(parsedDate.getTime())) {
+        const rawDate =
+          typeof req.body.date === "string" ? req.body.date.trim() : "";
+        const parsedDate = rawDate ? new Date(rawDate) : null;
+        if (!parsedDate || Number.isNaN(parsedDate.getTime())) {
           throw new HttpError(400, "Invalid event date");
         }
         data.date = parsedDate;

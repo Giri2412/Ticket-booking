@@ -82,6 +82,8 @@ export function AdminPanel({
       setDate("");
       setTotalSeats(50);
       setPriceDollars("25.00");
+    } catch {
+      // Error banner is handled by parent; keep form values intact.
     } finally {
       setSubmitting(false);
     }
@@ -111,6 +113,8 @@ export function AdminPanel({
         priceCents: Math.round(Number(editPriceDollars) * 100),
       });
       setEditingId(null);
+    } catch {
+      // Error banner is handled by parent; keep edit form open.
     } finally {
       setSavingEdit(false);
     }
