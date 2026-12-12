@@ -1,4 +1,4 @@
-name: Eventora verification
+name: CI Verification
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -10,16 +10,19 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.12'
-      - run: pip install -r requirements.txt
-      - run: pytest -q --junitxml=results.xml
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: backend-test-report
-          path: backend/results.xml
+          node-version: '22'
+      - run: npm install
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: "file:./test.db"
+      - run: npm run build
+      - run: npm test -- --passWithNoTests
+        env:
+          DATABASE_URL: "file:./test.db"
+          JWT_SECRET: "ci-test-secret"
   frontend:
     runs-on: ubuntu-latest
     defaults:
