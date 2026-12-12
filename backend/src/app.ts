@@ -7,6 +7,7 @@ import { createRateLimiter, securityHeaders } from "./middleware/security";
 import { authRouter } from "./routes/auth";
 import { bookingsRouter } from "./routes/bookings";
 import { eventsRouter } from "./routes/events";
+import { couponsRouter, paymentsRouter } from "./routes/payments";
 import { HttpError } from "./utils/httpError";
 
 export interface AppOptions {
@@ -68,6 +69,8 @@ export function createApp(options: AppOptions = {}) {
   app.use("/api/auth", authLimiter, authRouter);
   app.use("/api/events", eventsRouter);
   app.use("/api/bookings", bookingsRouter);
+  app.use("/api/payments", paymentsRouter);
+  app.use("/api/coupons", couponsRouter);
 
   const shouldServeFrontend =
     options.serveFrontend ??

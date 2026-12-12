@@ -30,7 +30,11 @@ bookingsRouter.post(
       return;
     }
 
-    const booking = await bookEventSeats(req.user!.id, eventId, seats);
+    const booking = await bookEventSeats(req.user!.id, eventId, seats, {
+      intentToken: req.body?.intentToken,
+      card: req.body?.card,
+      upiId: req.body?.upiId,
+    });
     res.status(201).json({ booking });
   })
 );

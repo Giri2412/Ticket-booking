@@ -152,7 +152,7 @@ describe("Payments, QR/Card Methods & Coupons", () => {
         tickets: 1,
         intentToken,
         card: {
-          number: "6070940000000004",
+          number: "6070940000000009",
           expiry: "12/29",
           cvv: "123",
           holderName: "Alice",
@@ -162,12 +162,58 @@ describe("Payments, QR/Card Methods & Coupons", () => {
     expect(rupayOk.body.booking).toMatchObject({
       paymentMethod: "CARD",
       paymentBrand: "RUPAY",
-      cardLast4: "0004",
+      cardLast4: "0009",
       paymentStatus: "PAID",
     });
 
+    const visaIntent = await request(app)
+      .post("/api/payments/create-intent")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ eventId: event.id, tickets: 1, paymentMethod: "CARD" });
+    const visaOk = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        tickets: 1,
+        intentToken: visaIntent.body.intent.intentToken,
+        card: {
+          number: "4111111111111111",
+          expiry: "12/29",
+          cvv: "123",
+          holderName: "Alice",
+        },
+      });
+    expect(visaOk.status).toBe(201);
+    expect(visaOk.body.booking).toMatchObject({
+      paymentBrand: "VISA",
+      cardLast4: "1111",
+    });
+
+    const mcIntent = await request(app)
+      .post("/api/payments/create-intent")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ eventId: event.id, tickets: 1, paymentMethod: "CARD" });
+    const mcOk = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        tickets: 1,
+        intentToken: mcIntent.body.intent.intentToken,
+        card: {
+          number: "5500000000000004",
+          expiry: "12/29",
+          cvv: "123",
+          holderName: "Alice",
+        },
+      });
+    expect(mcOk.status).toBe(201);
+    expect(mcOk.body.booking).toMatchObject({
+      paymentBrand: "MASTERCARD",
+      cardLast4: "0004",
+    });
+
     const evAfter = await prisma.event.findUnique({ where: { id: event.id } });
-    expect(evAfter?.availableSeats).toBe(29);
+    expect(evAfter?.availableSeats).toBe(27);
   });
 
   it("rejects tampered payment intent tokens with 400", async () => {

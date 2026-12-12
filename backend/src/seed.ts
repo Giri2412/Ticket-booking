@@ -2,7 +2,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { prisma } from "./lib/prisma";
 
-async function main() {
+export async function ensureSeeded() {
   const adminEmail = process.env.SEED_ADMIN_EMAIL || "admin@eventora.local";
   const adminPassword = process.env.SEED_ADMIN_PASSWORD || "Admin123!";
   const passwordHash = await bcrypt.hash(adminPassword, 10);
@@ -78,14 +78,43 @@ async function main() {
     });
   }
 
-  console.log(`Seed complete. Admin: ${adminEmail} / ${adminPassword}`);
+  await prisma.coupon.upsert({
+    where: { code: "WELCOME10" },
+    update: {},
+    create: {
+      code: "WELCOME10",
+      discountType: "PERCENT",
+      value: 10,
+      maxUses: 500,
+      active: true,
+    },
+  });
+
+  await prisma.coupon.upsert({
+    where: { code: "EARLY5" },
+    update: {},
+    create: {
+      code: "EARLY5",
+      discountType: "FIXED",
+      value: 500,
+      maxUses: 500,
+      active: true,
+    },
+  });
+
+  return { adminEmail };
 }
 
-main()
-  .catch((err) => {
-    console.error("Seed failed:", err);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+if (require.main === module) {
+  ensureSeeded()
+    .then(({ adminEmail }) => {
+      console.log(`Seed complete. Admin: ${adminEmail}`);
+    })
+    .catch((err) => {
+      console.error("Seed failed:", err);
+      process.exit(1);
+    })
+    .finally(async () => {
+      await prisma.$disconnect();
+    });
+}

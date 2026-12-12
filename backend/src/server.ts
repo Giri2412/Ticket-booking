@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { createApp } from "./app";
 import { prisma } from "./lib/prisma";
+import { ensureSeeded } from "./seed";
 
 if (
   process.env.NODE_ENV === "production" &&
@@ -15,6 +16,10 @@ if (
 
 const port = Number(process.env.PORT ?? 4000);
 const app = createApp();
+
+ensureSeeded().catch((err) => {
+  console.error("Auto-seed warning:", err);
+});
 
 const server = app.listen(port, () => {
   console.log(`Server listening on http://localhost:${port}`);
