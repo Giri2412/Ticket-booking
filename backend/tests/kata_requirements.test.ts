@@ -266,4 +266,117 @@ describe("Incubyte Kata Requirements", () => {
       expect(res.body.error).toMatch(/started|past/i);
     });
   });
+
+  describe("Additional PDF business rule edge cases", () => {
+    it("excludes past events from GET /api/events by default unless includePast=true", async () => {
+      await prisma.event.createMany({
+        data: [
+          {
+            code: "OLD-01",
+            title: "Past Gala",
+            description: "Ended",
+            venue: "Old Venue",
+            category: "concert",
+            date: new Date(Date.now() - 3600_000),
+            totalSeats: 50,
+            availableSeats: 50,
+            priceCents: 1000,
+          },
+          {
+            code: "FUT-01",
+            title: "Future Gala",
+            description: "Upcoming",
+            venue: "New Venue",
+            category: "concert",
+            date: new Date(Date.now() + 3600_000 * 24),
+            totalSeats: 50,
+            availableSeats: 50,
+            priceCents: 1000,
+          },
+        ],
+      });
+
+      const defaultList = await request(app).get("/api/events");
+      expect(defaultList.status).toBe(200);
+      expect(
+        defaultList.body.events.map((e: { code: string }) => e.code)
+      ).toEqual(["FUT-01"]);
+
+      const withPast = await request(app).get("/api/events?includePast=true");
+      expect(withPast.status).toBe(200);
+      expect(withPast.body.events).toHaveLength(2);
+    });
+
+    it("rejects PUT /api/events/:id when updating code to another event's code", async () => {
+      const { token: adminToken } = await createUser("ADMIN", "dup-upd");
+      const e1 = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({
+          code: "CODE-A",
+          title: "Event A",
+          description: "A",
+          venue: "Hall A",
+          category: "concert",
+          date: "2027-05-01T19:00:00.000Z",
+          totalSeats: 50,
+          priceCents: 1000,
+        });
+      const e2 = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({
+          code: "CODE-B",
+          title: "Event B",
+          description: "B",
+          venue: "Hall B",
+          category: "concert",
+          date: "2027-05-02T19:00:00.000Z",
+          totalSeats: 50,
+          priceCents: 1000,
+        });
+
+      const conflict = await request(app)
+        .put(`/api/events/${e2.body.event.id}`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ code: "CODE-A" });
+
+      expect(conflict.status).toBe(409);
+      expect(e1.status).toBe(201);
+    });
+
+    it("rejects fractional or excessive ticket counts without changing availableSeats", async () => {
+      const { token: userToken } = await createUser("USER", "frac");
+      const event = await prisma.event.create({
+        data: {
+          code: "FRAC-01",
+          title: "Precision Show",
+          description: "Strict integers",
+          venue: "Studio 1",
+          category: "theatre",
+          date: new Date("2027-09-01T19:00:00Z"),
+          totalSeats: 5,
+          availableSeats: 5,
+          priceCents: 2000,
+        },
+      });
+
+      const fractional = await request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set("Authorization", `Bearer ${userToken}`)
+        .send({ tickets: 1.5 });
+      expect(fractional.status).toBe(400);
+
+      const tooMany = await request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set("Authorization", `Bearer ${userToken}`)
+        .send({ tickets: 6 });
+      expect(tooMany.status).toBe(409);
+
+      const unchanged = await prisma.event.findUnique({
+        where: { id: event.id },
+      });
+      expect(unchanged?.availableSeats).toBe(5);
+    });
+  });
 });
