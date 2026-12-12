@@ -1,0 +1,100 @@
+import { execSync } from "node:child_process";
+import bcrypt from "bcryptjs";
+import request from "supertest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "../src/app";
+import { prisma } from "../src/lib/prisma";
+import { signToken } from "../src/middleware/auth";
+
+describe("Production Hardening & Health", () => {
+  const app = createApp();
+
+  beforeAll(() => {
+    execSync("npx prisma migrate deploy", {
+      stdio: "inherit",
+      env: { ...process.env },
+    });
+  });
+
+  beforeEach(async () => {
+    await prisma.booking.deleteMany();
+    await prisma.event.deleteMany();
+    await prisma.user.deleteMany();
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it("GET /api/health verifies database connectivity and returns uptime", async () => {
+    const res = await request(app).get("/api/health");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      status: "ok",
+      database: "connected",
+    });
+    expect(res.body.uptime).toEqual(expect.any(Number));
+  });
+
+  it("sets defensive security headers and omits X-Powered-By", async () => {
+    const res = await request(app).get("/api/health");
+
+    expect(res.headers["x-powered-by"]).toBeUndefined();
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    expect(res.headers["x-frame-options"]).toBe("DENY");
+    expect(res.headers["referrer-policy"]).toBe("no-referrer");
+  });
+
+  it("rejects booking tickets for a past event with 409", async () => {
+    const passwordHash = await bcrypt.hash("password123", 10);
+    const user = await prisma.user.create({
+      data: {
+        name: "Past Tester",
+        email: `past-${Date.now()}@example.com`,
+        passwordHash,
+        role: "USER",
+      },
+    });
+    const token = signToken(user);
+
+    const pastEvent = await prisma.event.create({
+      data: {
+        title: "Yesterday Concert",
+        description: "Already happened",
+        venue: "Old Hall",
+        date: new Date(Date.now() - 24 * 60 * 60 * 1000),
+        totalSeats: 50,
+        availableSeats: 50,
+        priceCents: 1500,
+      },
+    });
+
+    const res = await request(app)
+      .post("/api/bookings")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ eventId: pastEvent.id, seats: 1 });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/past/i);
+  });
+
+  it("rate limits excessive auth requests when limit is exceeded", async () => {
+    const limitedApp = createApp({ authRateLimitMax: 3 });
+
+    for (let i = 0; i < 3; i++) {
+      await request(limitedApp).post("/api/auth/login").send({
+        email: "nobody@example.com",
+        password: "wrong",
+      });
+    }
+
+    const blocked = await request(limitedApp).post("/api/auth/login").send({
+      email: "nobody@example.com",
+      password: "wrong",
+    });
+
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error).toMatch(/too many/i);
+  });
+});
