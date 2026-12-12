@@ -27,7 +27,15 @@ export function createApp(options: AppOptions = {}) {
   );
   app.use(express.json({ limit: "100kb" }));
 
-  app.get("/api/health", async (_req, res) => {
+  app.get("/", (_req, res) => {
+    res.status(200).json({
+      service: "Eventora Box Office API",
+      status: "ok",
+      health: "/api/health",
+    });
+  });
+
+  const healthHandler = async (_req: Request, res: Response) => {
     try {
       await prisma.$queryRaw`SELECT 1`;
       res.status(200).json({
@@ -41,7 +49,10 @@ export function createApp(options: AppOptions = {}) {
         database: "disconnected",
       });
     }
-  });
+  };
+
+  app.get("/health", healthHandler);
+  app.get("/api/health", healthHandler);
 
   const authLimiter = createRateLimiter({
     windowMs: options.authRateLimitWindowMs ?? 60_000,
