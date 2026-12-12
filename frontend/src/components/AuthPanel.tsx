@@ -32,29 +32,30 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   }
 
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900/90 p-6">
-      <div className="flex items-center justify-between gap-4 border-b border-slate-800 pb-4">
+    <section className="rounded-xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-6 shadow-[0_1px_2px_rgba(31,27,22,0.05)]">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1f1b16]/10 pb-4">
         <div>
-          <h2 className="text-lg font-semibold text-white">
-            {mode === "login" ? "Sign in to book tickets" : "Create an account"}
+          <h2 className="text-lg font-medium text-[#1f1b16]">
+            {mode === "login" ? "Sign in to reserve seats" : "Create an account"}
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-sm text-[#5e554a]">
             {mode === "login"
-              ? "Use your registered email and password."
-              : "Password must be at least 6 characters."}
+              ? "Access your bookings and digital ticket passes"
+              : "Password must be at least 6 characters"}
           </p>
         </div>
-        <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-1 text-xs">
+
+        <div className="inline-flex rounded-lg border border-[#1f1b16]/10 bg-[#efe9df] p-1 text-xs">
           <button
             type="button"
             onClick={() => {
               setMode("login");
               setError(null);
             }}
-            className={`rounded-md px-3 py-1.5 font-medium transition ${
+            className={`rounded-md px-3 py-1.5 font-medium transition-colors duration-150 ${
               mode === "login"
-                ? "bg-emerald-500 text-slate-950"
-                : "text-slate-300 hover:text-white"
+                ? "bg-[#fdfbf7] text-[#1f1b16] shadow-[0_1px_2px_rgba(31,27,22,0.08)]"
+                : "text-[#5e554a] hover:text-[#1f1b16]"
             }`}
           >
             Login
@@ -65,10 +66,10 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
               setMode("register");
               setError(null);
             }}
-            className={`rounded-md px-3 py-1.5 font-medium transition ${
+            className={`rounded-md px-3 py-1.5 font-medium transition-colors duration-150 ${
               mode === "register"
-                ? "bg-emerald-500 text-slate-950"
-                : "text-slate-300 hover:text-white"
+                ? "bg-[#fdfbf7] text-[#1f1b16] shadow-[0_1px_2px_rgba(31,27,22,0.08)]"
+                : "text-[#5e554a] hover:text-[#1f1b16]"
             }`}
           >
             Register
@@ -76,9 +77,9 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-4 grid gap-3 sm:grid-cols-3">
+      <form onSubmit={handleSubmit} className="mt-4 grid gap-4 sm:grid-cols-3">
         {mode === "register" && (
-          <label className="block text-xs text-slate-300">
+          <label className="block text-xs font-medium text-[#5e554a]">
             Full name
             <input
               type="text"
@@ -86,12 +87,12 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Alice Johnson"
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+              className="mt-1.5 w-full rounded-lg border border-[#1f1b16]/15 bg-[#f7f4ee] px-3 py-2 text-sm text-[#1f1b16] placeholder-[#7b7266] focus:border-[#b84a27] focus:bg-[#fdfbf7] focus:outline-none"
             />
           </label>
         )}
 
-        <label className="block text-xs text-slate-300">
+        <label className="block text-xs font-medium text-[#5e554a]">
           Email
           <input
             type="email"
@@ -99,11 +100,11 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+            className="mt-1.5 w-full rounded-lg border border-[#1f1b16]/15 bg-[#f7f4ee] px-3 py-2 text-sm text-[#1f1b16] placeholder-[#7b7266] focus:border-[#b84a27] focus:bg-[#fdfbf7] focus:outline-none"
           />
         </label>
 
-        <label className="block text-xs text-slate-300">
+        <label className="block text-xs font-medium text-[#5e554a]">
           Password
           <input
             type="password"
@@ -112,24 +113,24 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Minimum 6 characters"
-            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+            className="mt-1.5 w-full rounded-lg border border-[#1f1b16]/15 bg-[#f7f4ee] px-3 py-2 text-sm text-[#1f1b16] placeholder-[#7b7266] focus:border-[#b84a27] focus:bg-[#fdfbf7] focus:outline-none"
           />
         </label>
 
-        <div className="sm:col-span-3 flex items-center justify-between gap-4 pt-1">
+        <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-4 pt-1">
           {error ? (
-            <p className="text-xs text-rose-400" role="alert">
+            <p className="text-xs font-medium text-[#b91c1c]" role="alert">
               {error}
             </p>
           ) : (
-            <span className="text-xs text-slate-500">
-              Admin seed default: admin@eventora.local / Admin123!
+            <span className="font-mono text-xs text-[#7b7266]">
+              Demo admin: admin@eventora.local / Admin123!
             </span>
           )}
           <button
             type="submit"
             disabled={loading}
-            className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
+            className="rounded-lg bg-[#1f1b16] px-5 py-2 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#352f28] disabled:opacity-50"
           >
             {loading
               ? "Submitting..."
