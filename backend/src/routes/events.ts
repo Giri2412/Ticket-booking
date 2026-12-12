@@ -2,19 +2,12 @@ import { Router, Response } from "express";
 import { prisma } from "../lib/prisma";
 import { requireAdmin, requireAuth } from "../middleware/auth";
 import { HttpError } from "../utils/httpError";
+import { parsePositiveIntId, readTrimmedString } from "../utils/validation";
 
 export const eventsRouter = Router();
 
-function parsePositiveIntId(raw: string): number | null {
-  const id = Number(raw);
-  if (!Number.isInteger(id) || id <= 0) {
-    return null;
-  }
-  return id;
-}
-
 eventsRouter.get("/", async (req, res: Response) => {
-  const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  const q = readTrimmedString(req.query.q);
 
   const events = await prisma.event.findMany({
     where: q
@@ -53,14 +46,9 @@ eventsRouter.post(
   requireAuth,
   requireAdmin,
   async (req, res: Response) => {
-    const title =
-      typeof req.body?.title === "string" ? req.body.title.trim() : "";
-    const description =
-      typeof req.body?.description === "string"
-        ? req.body.description.trim()
-        : "";
-    const venue =
-      typeof req.body?.venue === "string" ? req.body.venue.trim() : "";
+    const title = readTrimmedString(req.body?.title);
+    const description = readTrimmedString(req.body?.description);
+    const venue = readTrimmedString(req.body?.venue);
     const rawDate = req.body?.date;
     const parsedDate = rawDate ? new Date(rawDate) : null;
     const totalSeats = Number(req.body?.totalSeats);
