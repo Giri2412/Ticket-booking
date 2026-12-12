@@ -20,17 +20,17 @@
 - [x] User registration and login forms
 - [x] Upcoming events dashboard displaying event code, category, venue, date, price, availability
 - [x] Search & filter controls (text search, category, date range, price range, availability, sort)
-- [x] "Book" button with ticket count modal, disabled when sold out or started
+- [x] "Book" button with Secure Checkout Payment Modal (`QR Code` SVG generator, `UPI ID / GPay` mobile collect pop-up, `Visa` / `RuPay` / `Mastercard` card form, and promo coupons), disabled when sold out or started
 - [x] "My Bookings" page with Digital Ticket Pass and "Cancel" button (hidden/blocked after event start or cancellation)
 - [x] Admin UI to add, update, delete events and add seats (`POST /api/events/:id/add-seats`)
 
 ## 3. Process, Git & AI Usage Policy
-- [x] Strict Red–Green–Refactor commit history on `feat/tdd-implementation` (41 passing backend tests across 7 files; full SOLID Controller → Service → Prisma layering across Auth, Events, and Bookings)
+- [x] Strict Red–Green–Refactor commit history on `feat/tdd-implementation` (45 passing backend tests across 8 files; full SOLID Controller → Service → Prisma layering across Auth, Events, Bookings, and Payments)
 - [x] Two empty lines + `Co-authored-by: Google Antigravity <antigravity@users.noreply.github.com>` on every commit
 - [x] Detailed `## My AI Usage` section in `README.md` covering tools, usage, and reflection
 - [x] Raw unedited AI session logs saved in `prompts/` (`antigravity-session-1.jsonl`, `antigravity-session-1.md`, `gemini-session-1.md`)
 - [x] Application screenshots added to `docs/screenshots/` (`events-dashboard.png`, `admin-dashboard.png`) and embedded in `README.md`
-- [x] `test-report.txt` updated with verified results (`7 test files, 41 tests passed`)
+- [x] `test-report.txt` updated with verified results (`8 test files, 45 tests passed`)
 - [x] Live deployment configured (`https://eventora-backend-352f.onrender.com` serving both React UI + Express API)
 
 ## 4. Candidate Action Before Final Submission

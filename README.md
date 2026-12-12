@@ -4,7 +4,7 @@ Full-stack **Event Ticket Booking System** built on branch `feat/tdd-implementat
 
 ## Tech Stack
 - **Backend:** Node.js, TypeScript, Express, Prisma ORM, SQLite (`file:./dev.db` / `file:./prod.db`), bcryptjs, JSON Web Tokens (`jsonwebtoken`)
-- **Testing:** Vitest + Supertest (`backend/tests/*.test.ts` — 7 suites, 37 integration tests)
+- **Testing:** Vitest + Supertest (`backend/tests/*.test.ts` — 8 suites, 45 integration tests)
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4 (Crisp Cool Paper & Cobalt Blue UI)
 - **Deployment / Containers:** Render single-URL Express + SPA hosting (`render.yaml`), multi-stage Dockerfiles (`backend/Dockerfile`, `frontend/Dockerfile`), and `compose.yaml`
 
@@ -32,8 +32,11 @@ Full-stack **Event Ticket Booking System** built on branch `feat/tdd-implementat
 - `POST /api/events/:id/add-seats` *(Admin only)* — Increment `totalSeats` and `availableSeats` (`{ "seats": 50 }`)
 - `DELETE /api/events/:id` *(Admin only)* — Delete event (blocked with `409` if booking history exists)
 
-### Bookings
-- `POST /api/events/:id/book` *(and `POST /api/bookings`)* — Atomically book whole-number `tickets >= 1` inside `prisma.$transaction`, enforcing `availableSeats >= tickets` and future event date (`409` if sold out or started), storing `totalPriceCents` and `status: "CONFIRMED"`
+### Bookings & Payments
+- `POST /api/coupons/validate` — Validate promo coupon codes (e.g., `WELCOME10` for 10% off, `EARLY5` for $5.00 off) against ticket subtotal
+- `GET /api/coupons` & `POST /api/coupons` *(Admin only)* — List and create promo coupons
+- `POST /api/payments/create-intent` — Create an HMAC-signed payment intent (`QR_UPI`, `UPI_ID`, or `CARD`), apply coupon discount, and return `PAY-XXXXXXXX` ref and `upi://pay` QR URI
+- `POST /api/events/:id/book` *(and `POST /api/bookings`)* — Verify signed payment intent (`QR_UPI`, `UPI_ID` collect approval, or `CARD` Visa/RuPay/Mastercard Luhn + expiry + CVV validation) and atomically book whole-number `tickets >= 1` inside `prisma.$transaction`, enforcing `availableSeats >= tickets` and future event date (`409` if sold out or started), storing `discountCents`, `couponCode`, `paymentMethod`, `paymentBrand`, `paymentRef`, `paymentStatus`, `cardLast4`, `totalPriceCents`, and `status: "CONFIRMED"`
 - `GET /api/bookings/me` — List logged-in user's bookings with `TKT-XXXXXX` reference codes
 - `GET /api/bookings/:id` — View individual booking receipt (owner or Admin)
 - `GET /api/bookings` & `GET /api/bookings/stats` *(Admin only)* — View all bookings and revenue/occupancy totals
