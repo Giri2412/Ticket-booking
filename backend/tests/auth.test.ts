@@ -80,6 +80,17 @@ describe("Auth API", () => {
       expect(res.status).toBe(400);
       expect(res.body.error).toBeTruthy();
     });
+
+    it("rejects excessively long passwords (> 128 chars) with 400", async () => {
+      const res = await request(app).post("/api/auth/register").send({
+        name: "Alice",
+        email: "longpw@example.com",
+        password: "a".repeat(129),
+      });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/128/);
+    });
   });
 
   describe("POST /api/auth/login", () => {
