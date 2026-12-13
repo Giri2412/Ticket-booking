@@ -428,6 +428,7 @@ export function App() {
             onPageChange={setPage}
             isAuthenticated={Boolean(user)}
             onBooked={handleBookingSuccess}
+            onViewBookings={() => setTab("bookings")}
           />
         )}
 

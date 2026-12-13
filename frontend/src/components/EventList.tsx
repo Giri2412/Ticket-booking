@@ -30,6 +30,7 @@ interface EventListProps {
   onPageChange: (page: number) => void;
   isAuthenticated: boolean;
   onBooked: (tickets: number) => Promise<void>;
+  onViewBookings?: () => void;
 }
 
 export function EventList({
@@ -57,6 +58,7 @@ export function EventList({
   onPageChange,
   isAuthenticated,
   onBooked,
+  onViewBookings,
 }: EventListProps) {
   const [checkoutEvent, setCheckoutEvent] = useState<EventItem | null>(null);
 
@@ -328,7 +330,10 @@ export function EventList({
           onClose={() => setCheckoutEvent(null)}
           onSuccess={async (tickets) => {
             await onBooked(tickets);
+          }}
+          onViewBookings={() => {
             setCheckoutEvent(null);
+            onViewBookings?.();
           }}
         />
       )}
