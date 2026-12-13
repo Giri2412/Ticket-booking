@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+:root {
+  --bg-page: #f5f7fa;
+  --bg-card: #ffffff;
+  --bg-raised: #eceff4;
+  --ink-primary: #111827;
+  --ink-secondary: #4b5565;
+  --ink-muted: #6b7487;
+  --border-hairline: rgba(17, 24, 39, 0.11);
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --positive: #16a34a;
+  --negative: #dc2626;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--ink-primary);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.font-display {
+  font-family: "Georgia", "Times New Roman", serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
