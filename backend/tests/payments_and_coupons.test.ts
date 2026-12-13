@@ -77,6 +77,7 @@ describe("Payments, QR/Card Methods & Coupons", () => {
       couponCode: "WELCOME10",
     });
     expect(intentRes.body.intent.upiUri).toContain("upi://pay?");
+    expect(intentRes.body.intent.upiUri).toContain("cu=INR");
     expect(intentRes.body.intent.intentToken).toEqual(expect.any(String));
 
     const bookRes = await request(app)
