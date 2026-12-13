@@ -227,7 +227,7 @@ export async function createPaymentIntent(params: {
   const amountStr = (finalAmountCents / 100).toFixed(2);
   const upiUri = `upi://pay?pa=eventora@upi&pn=Eventora%20Box%20Office&tr=${encodeURIComponent(
     paymentRef
-  )}&am=${amountStr}&cu=USD&tn=${encodeURIComponent(
+  )}&am=${amountStr}&cu=INR&tn=${encodeURIComponent(
     `${event.code} (${params.tickets} tickets)`
   )}`;
 

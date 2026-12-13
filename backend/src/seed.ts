@@ -27,7 +27,7 @@ export async function ensureSeeded() {
       category: "concert",
       daysOut: 7,
       totalSeats: 120,
-      priceCents: 2500,
+      priceCents: 49900,
     },
     {
       code: "EVT-201",
@@ -37,7 +37,7 @@ export async function ensureSeeded() {
       category: "conference",
       daysOut: 14,
       totalSeats: 200,
-      priceCents: 4900,
+      priceCents: 149900,
     },
     {
       code: "EVT-301",
@@ -47,7 +47,7 @@ export async function ensureSeeded() {
       category: "theatre",
       daysOut: 21,
       totalSeats: 60,
-      priceCents: 1800,
+      priceCents: 29900,
     },
     {
       code: "EVT-401",
@@ -57,7 +57,7 @@ export async function ensureSeeded() {
       category: "sports",
       daysOut: 28,
       totalSeats: 300,
-      priceCents: 3500,
+      priceCents: 79900,
     },
   ];
 
@@ -76,6 +76,13 @@ export async function ensureSeeded() {
         priceCents: ev.priceCents,
       })),
     });
+  } else {
+    for (const ev of sampleEvents) {
+      await prisma.event.updateMany({
+        where: { code: ev.code, priceCents: { lt: 10000 } },
+        data: { priceCents: ev.priceCents },
+      });
+    }
   }
 
   await prisma.coupon.upsert({
@@ -97,6 +104,18 @@ export async function ensureSeeded() {
       code: "EARLY5",
       discountType: "FIXED",
       value: 500,
+      maxUses: 500,
+      active: true,
+    },
+  });
+
+  await prisma.coupon.upsert({
+    where: { code: "EARLY100" },
+    update: {},
+    create: {
+      code: "EARLY100",
+      discountType: "FIXED",
+      value: 10000,
       maxUses: 500,
       active: true,
     },

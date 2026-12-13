@@ -142,7 +142,7 @@ export function EventList({
             />
           </label>
           <label className="flex items-center gap-2">
-            <span>Min $</span>
+            <span>Min ₹</span>
             <input
               type="number"
               min={0}
@@ -154,7 +154,7 @@ export function EventList({
             />
           </label>
           <label className="flex items-center gap-2">
-            <span>Max $</span>
+            <span>Max ₹</span>
             <input
               type="number"
               min={0}

@@ -169,7 +169,7 @@ export function AdminPanel({
       "EventTitle",
       "UserEmail",
       "Tickets",
-      "TotalUSD",
+      "TotalINR",
       "Status",
       "BookedAt",
     ];
@@ -327,7 +327,7 @@ export function AdminPanel({
               />
             </label>
             <label className="block text-xs font-medium text-[#4b5565]">
-              Ticket Price (USD)
+              Ticket Price (INR ₹)
               <input
                 type="number"
                 min={0}
@@ -492,7 +492,7 @@ export function AdminPanel({
                       />
                     </label>
                     <label className="block text-xs font-medium text-[#4b5565]">
-                      Price (USD)
+                      Price (INR ₹)
                       <input
                         type="number"
                         min={0}

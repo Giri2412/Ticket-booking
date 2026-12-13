@@ -438,7 +438,7 @@ export function PaymentModal({
                       Promo Code
                     </p>
                     <span className="text-[11px] text-[#6b7487]">
-                      Try WELCOME10 or EARLY5
+                      Try WELCOME10 or EARLY100
                     </span>
                   </div>
 
